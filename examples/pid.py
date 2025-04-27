@@ -65,64 +65,31 @@ def run(
         colab=DEFAULT_COLAB
         ):
     #### Initialize the simulation #############################
-    # H = .1
-    # H_STEP = .05
-    # R = .3
-    # INIT_XYZS = np.array([[R*np.cos((i/6)*2*np.pi+np.pi/2), R*np.sin((i/6)*2*np.pi+np.pi/2)-R, H+i*H_STEP] for i in range(num_drones)])
-    # INIT_RPYS = np.array([[0, 0,  i * (np.pi/2)/num_drones] for i in range(num_drones)])
-    H = 0.1  # Set desired flight altitude
+    H = 0.2  # Set desired flight altitude
     INIT_XYZS = np.array([[0.0, 0.0, H] for _ in range(num_drones)])  # Start all drones at (0, 0, 0.5)
     INIT_RPYS = np.array([[0, 0, 0] for _ in range(num_drones)])  # No initial rotation
 
-    #### Initialize a circular trajectory ######################
-
     #### Initialize a bfs trajectory ######################
-    PERIOD = 10
+    PERIOD = 12
     NUM_WP = control_freq_hz * PERIOD
-    obstacle_cells = [
-    (5, 5, 2, 2),   # 2×2 block at (5,5)
-    (10, 10, 3, 1), # 3×1 block starting at (10,10)
-    (12, 14, 1, 3), # 1×3 block starting at (12,14)
-    (2, 8, 4, 2),   # 4×2 block at (2,8)
-    ]
 
     # Define start and end of the path (x, y, z)
     start_pos = INIT_XYZS[0].copy()
     #INIT_XYZS[0].copy()  # start where drone 0 is initialized
     end_pos = np.array([4.0, 4.0, H])  # move 6 meters along x
 
-    # obstacles = [
-    #     Obstacle(type_="small", base_cell=(5, 5)),
-    #     Obstacle(type_="big", base_cell=(10, 10)),
-    #     Obstacle(type_="small", base_cell=(15, 3)),
-    # ]
+    additional_obstacles = [
+        Obstacle(type_="small", base_cell=(9,9)),
+        Obstacle(type_="small", base_cell=(7,4)),
+        Obstacle(type_="small", base_cell=(10,10)),
+        Obstacle(type_="big", base_cell=(15,15))
+    ]
+    # additional_obstacles = None
 
     # Linearly interpolate between start and end
-    TARGET_POS = generate_trajectory(start_pos, end_pos, NUM_WP, obstacle_cells=obstacle_cells)
+    TARGET_POS = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=additional_obstacles)
 
     wp_counters = np.array([0 for _ in range(num_drones)])  # All drones start at wp 0
-
-    #### Debug trajectory ######################################
-    #### Uncomment alt. target_pos in .computeControlFromState()
-    # INIT_XYZS = np.array([[.3 * i, 0, .1] for i in range(num_drones)])
-    # INIT_RPYS = np.array([[0, 0,  i * (np.pi/3)/num_drones] for i in range(num_drones)])
-    # NUM_WP = control_freq_hz*15
-    # TARGET_POS = np.zeros((NUM_WP,3))
-    # for i in range(NUM_WP):
-    #     if i < NUM_WP/6:
-    #         TARGET_POS[i, :] = (i*6)/NUM_WP, 0, 0.5*(i*6)/NUM_WP
-    #     elif i < 2 * NUM_WP/6:
-    #         TARGET_POS[i, :] = 1 - ((i-NUM_WP/6)*6)/NUM_WP, 0, 0.5 - 0.5*((i-NUM_WP/6)*6)/NUM_WP
-    #     elif i < 3 * NUM_WP/6:
-    #         TARGET_POS[i, :] = 0, ((i-2*NUM_WP/6)*6)/NUM_WP, 0.5*((i-2*NUM_WP/6)*6)/NUM_WP
-    #     elif i < 4 * NUM_WP/6:
-    #         TARGET_POS[i, :] = 0, 1 - ((i-3*NUM_WP/6)*6)/NUM_WP, 0.5 - 0.5*((i-3*NUM_WP/6)*6)/NUM_WP
-    #     elif i < 5 * NUM_WP/6:
-    #         TARGET_POS[i, :] = ((i-4*NUM_WP/6)*6)/NUM_WP, ((i-4*NUM_WP/6)*6)/NUM_WP, 0.5*((i-4*NUM_WP/6)*6)/NUM_WP
-    #     elif i < 6 * NUM_WP/6:
-    #         TARGET_POS[i, :] = 1 - ((i-5*NUM_WP/6)*6)/NUM_WP, 1 - ((i-5*NUM_WP/6)*6)/NUM_WP, 0.5 - 0.5*((i-5*NUM_WP/6)*6)/NUM_WP
-    # wp_counters = np.array([0 for i in range(num_drones)])
-
 
     #### Create the environment ################################
     env = CtrlAviary(drone_model=drone,
@@ -142,28 +109,10 @@ def run(
     #### Obtain the PyBullet Client ID from the environment ####
     PYB_CLIENT = env.getPyBulletClient()
 
-    # Define obstacles
-    obstacles = [
-        Obstacle(type_="small", base_cell=(5, 5)),
-        Obstacle(type_="big", base_cell=(10, 10)),
-        Obstacle(type_="small", base_cell=(15, 3)),
-    ]
-
-
-    #Add obstacles
-    for (i, j, w, h) in obstacle_cells:
-        for di in range(w):
-            for dj in range(h):
-                ni, nj = i + di, j + dj
-                pos = cell_to_world(ni, nj)
-                p.loadURDF(
-                    "cube_small.urdf",
-                    [pos[0], pos[1], 0.1],
-                    p.getQuaternionFromEuler([0, 0, 0]),
-                    physicsClientId=env.getPyBulletClient()
-                )
-    # for obs in obstacles:
-    #     obs.spawn_in_sim(env)
+    ## add obstacles to env
+    if additional_obstacles:
+        for obs in additional_obstacles:
+            obs.spawn_in_sim(env)
 
     #### Initialize the logger #################################
     logger = Logger(logging_freq_hz=control_freq_hz,
@@ -193,8 +142,16 @@ def run(
 
         # For drone 0 (or loop through multiple if needed)
         actual_pos = obs[0][0:3]  # X, Y, Z
-        target_pos = np.hstack([TARGET_POS[wp_counters[0], 0:2], INIT_XYZS[0, 2]])  # Same as what you send to controller
+        actual_vel = obs[0][10:13]
 
+        # If height is very low (near ground) AND velocity is very low (stopped), capturing crashing!!!!!
+        if actual_pos[2] < 0.07 and np.linalg.norm(actual_vel) < 0.2:
+            print(f"🚨 Real crash detected at timestep {i}")
+            crashed = True
+            break
+
+
+        target_pos = np.hstack([TARGET_POS[wp_counters[0], 0:2], INIT_XYZS[0, 2]])  # Same as what you send to controller
         tracking_error = np.linalg.norm(actual_pos - target_pos)
         errors.append(tracking_error)
         total_error += tracking_error
@@ -218,12 +175,26 @@ def run(
 
         #### Log the simulation ####################################
         for j in range(num_drones):
-            logger.log(drone=j,
-                       timestamp=i/env.CTRL_FREQ,
-                       state=obs[j],
-                       control=np.hstack([TARGET_POS[wp_counters[j], 0:2], INIT_XYZS[j, 2], INIT_RPYS[j, :], np.zeros(6)])
-                       # control=np.hstack([INIT_XYZS[j, :]+TARGET_POS[wp_counters[j], :], INIT_RPYS[j, :], np.zeros(6)])
-                       )
+            wp_idx = min(wp_counters[j], TARGET_POS.shape[0] - 1)  # ✅ safe index
+            logger.log(
+                drone=j,
+                timestamp=i/env.CTRL_FREQ,
+                state=obs[j],
+                control=np.hstack([
+                    TARGET_POS[wp_idx, 0:2],          # ✅ use safe index
+                    INIT_XYZS[j, 2],
+                    INIT_RPYS[j, :],
+                    np.zeros(6)
+                ])
+            )
+
+        # for j in range(num_drones):
+        #     logger.log(drone=j,
+        #                timestamp=i/env.CTRL_FREQ,
+        #                state=obs[j],
+        #                control=np.hstack([TARGET_POS[wp_counters[j], 0:2], INIT_XYZS[j, 2], INIT_RPYS[j, :], np.zeros(6)])
+        #                # control=np.hstack([INIT_XYZS[j, :]+TARGET_POS[wp_counters[j], :], INIT_RPYS[j, :], np.zeros(6)])
+        #                )
 
         #### Printout ##############################################
         env.render()

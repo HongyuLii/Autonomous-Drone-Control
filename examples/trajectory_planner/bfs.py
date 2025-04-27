@@ -2,30 +2,22 @@ import numpy as np
 from collections import deque
 
 CELL_SIZE = 0.2
-Z_HEIGHT = 0.1
-X_MIN, X_MAX = -1, 4
-Y_MIN, Y_MAX = -1, 5
+Z_HEIGHT = 0.2
+X_MIN, X_MAX = 0, 4
+Y_MIN, Y_MAX = 0, 4
 
-def build_grid(obstacle_cells=None):
-    """
-    Build a 2D grid and place obstacles.
-    
-    obstacle_cells: list of tuples (i, j, width_in_cells, height_in_cells)
-    """
+def build_grid(obstacles=None):
     x_range = np.arange(X_MIN, X_MAX + CELL_SIZE, CELL_SIZE)
     y_range = np.arange(Y_MIN, Y_MAX + CELL_SIZE, CELL_SIZE)
     grid = np.zeros((len(x_range), len(y_range)), dtype=int)
-
-    if obstacle_cells:
-        for (i, j, w, h) in obstacle_cells:
-            for di in range(w):
-                for dj in range(h):
-                    ni, nj = i + di, j + dj
-                    if 0 <= ni < grid.shape[0] and 0 <= nj < grid.shape[1]:
-                        grid[ni, nj] = 1  # Mark all covered cells as obstacles
+    
+    if obstacles:
+        for obs in obstacles:
+            for (i, j) in obs.occupy_cells():
+                if 0 <= i < grid.shape[0] and 0 <= j < grid.shape[1]:
+                    grid[i, j] = 1  # Mark as obstacle
 
     return grid, x_range, y_range
-
 
 def world_to_cell(pos):
     i = int((pos[0] - X_MIN) / CELL_SIZE)
@@ -52,7 +44,7 @@ def bfs(grid, start_cell, goal_cell):
         for di, dj in directions:
             ni, nj = i + di, j + dj
             if 0 <= ni < grid.shape[0] and 0 <= nj < grid.shape[1]:
-                if grid[ni, nj] == 0:  # Free space
+                if grid[ni, nj] == 0:
                     queue.append(((ni, nj), path + [(i, j)]))
     return []
 
@@ -69,10 +61,10 @@ def interpolate_path(path, num_points):
         for alpha in np.linspace(0, 1, n_interp, endpoint=False):
             interp_traj.append((1 - alpha) * p0 + alpha * p1)
     interp_traj.append(world_pts[-1])
-    return np.array(interp_traj[:num_points])  # clamp
+    return np.array(interp_traj[:num_points])
 
-def generate_trajectory(start_world, goal_world, num_points, obstacle_cells=None):
-    grid, _, _ = build_grid(obstacle_cells)
+def generate_trajectory(start_world, goal_world, num_points, obstacles=None):
+    grid, _, _ = build_grid(obstacles)
     start_cell = world_to_cell(start_world)
     goal_cell = world_to_cell(goal_world)
     path = bfs(grid, start_cell, goal_cell)

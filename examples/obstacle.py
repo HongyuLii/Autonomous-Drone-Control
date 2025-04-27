@@ -25,10 +25,19 @@ class Obstacle:
         return [(i + di, j + dj) for di in range(w) for dj in range(h)]
 
     def spawn_in_sim(self, env):
-        pos = cell_to_world(self.base_cell[0], self.base_cell[1])
+
+        i, j = self.base_cell
+        w, h = self.size
+        
+        # Compute the center of the obstacle (middle of occupied cells)
+        center_i = i + (w - 1) / 2
+        center_j = j + (h - 1) / 2
+
+        pos = cell_to_world(center_i, center_j)
+
         p.loadURDF(
             self.urdf,
-            [pos[0], pos[1], 0.1],
+            [pos[0], pos[1], 0.2],  # z=0.1
             p.getQuaternionFromEuler([0, 0, 0]),
             globalScaling=self.scale,
             physicsClientId=env.getPyBulletClient()
