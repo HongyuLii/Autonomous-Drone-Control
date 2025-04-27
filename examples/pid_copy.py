@@ -32,6 +32,8 @@ from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
 from gym_pybullet_drones.utils.Logger import Logger
 from gym_pybullet_drones.utils.utils import sync, str2bool
 from trajectory_planner.bfs import generate_trajectory
+from trajectory_planner.bfs import cell_to_world
+from obstacle import Obstacle
 
 DEFAULT_DRONES = DroneModel("cf2x")
 DEFAULT_NUM_DRONES = 1
@@ -74,31 +76,31 @@ def run(
 
     #### Initialize a circular trajectory ######################
 
-    #### Initialize a straight-line trajectory ######################
+    #### Initialize a bfs trajectory ######################
     PERIOD = 10
     NUM_WP = control_freq_hz * PERIOD
+    obstacle_cells = [
+    (5, 5, 2, 2),   # 2×2 block at (5,5)
+    (10, 10, 3, 1), # 3×1 block starting at (10,10)
+    (12, 14, 1, 3), # 1×3 block starting at (12,14)
+    (2, 8, 4, 2),   # 4×2 block at (2,8)
+    ]
 
     # Define start and end of the path (x, y, z)
     start_pos = INIT_XYZS[0].copy()
     #INIT_XYZS[0].copy()  # start where drone 0 is initialized
     end_pos = np.array([4.0, 4.0, H])  # move 6 meters along x
 
+    # obstacles = [
+    #     Obstacle(type_="small", base_cell=(5, 5)),
+    #     Obstacle(type_="big", base_cell=(10, 10)),
+    #     Obstacle(type_="small", base_cell=(15, 3)),
+    # ]
+
     # Linearly interpolate between start and end
-    TARGET_POS = generate_trajectory(start_pos, end_pos, NUM_WP)
-    # TARGET_POS = np.array([
-    #     start_pos + (end_pos - start_pos) * (i / NUM_WP)
-    #     for i in range(NUM_WP)
-    # ])
+    TARGET_POS = generate_trajectory(start_pos, end_pos, NUM_WP, obstacle_cells=obstacle_cells)
 
     wp_counters = np.array([0 for _ in range(num_drones)])  # All drones start at wp 0
-
-
-    # PERIOD = 10
-    # NUM_WP = control_freq_hz*PERIOD
-    # TARGET_POS = np.zeros((NUM_WP,3))
-    # for i in range(NUM_WP):
-    #     TARGET_POS[i, :] = R*np.cos((i/NUM_WP)*(2*np.pi)+np.pi/2)+INIT_XYZS[0, 0], R*np.sin((i/NUM_WP)*(2*np.pi)+np.pi/2)-R+INIT_XYZS[0, 1], 0
-    # wp_counters = np.array([int((i*NUM_WP/6)%NUM_WP) for i in range(num_drones)])
 
     #### Debug trajectory ######################################
     #### Uncomment alt. target_pos in .computeControlFromState()
@@ -139,6 +141,29 @@ def run(
 
     #### Obtain the PyBullet Client ID from the environment ####
     PYB_CLIENT = env.getPyBulletClient()
+
+    # Define obstacles
+    obstacles = [
+        Obstacle(type_="small", base_cell=(5, 5)),
+        Obstacle(type_="big", base_cell=(10, 10)),
+        Obstacle(type_="small", base_cell=(15, 3)),
+    ]
+
+
+    #Add obstacles
+    for (i, j, w, h) in obstacle_cells:
+        for di in range(w):
+            for dj in range(h):
+                ni, nj = i + di, j + dj
+                pos = cell_to_world(ni, nj)
+                p.loadURDF(
+                    "cube_small.urdf",
+                    [pos[0], pos[1], 0.1],
+                    p.getQuaternionFromEuler([0, 0, 0]),
+                    physicsClientId=env.getPyBulletClient()
+                )
+    # for obs in obstacles:
+    #     obs.spawn_in_sim(env)
 
     #### Initialize the logger #################################
     logger = Logger(logging_freq_hz=control_freq_hz,
