@@ -44,7 +44,7 @@ DEFAULT_PLOT = True
 DEFAULT_USER_DEBUG_GUI = False
 DEFAULT_OBSTACLES = False
 DEFAULT_SIMULATION_FREQ_HZ = 240
-DEFAULT_CONTROL_FREQ_HZ = 48
+DEFAULT_CONTROL_FREQ_HZ = 60
 DEFAULT_DURATION_SEC = 12
 DEFAULT_OUTPUT_FOLDER = 'results'
 DEFAULT_COLAB = False
@@ -70,7 +70,7 @@ def run(
     INIT_RPYS = np.array([[0, 0, 0] for _ in range(num_drones)])  # No initial rotation
 
     #### Initialize a bfs trajectory ######################
-    PERIOD = 12
+    PERIOD = 15
     NUM_WP = control_freq_hz * PERIOD
 
     # Define start and end of the path (x, y, z)
@@ -149,7 +149,6 @@ def run(
             print(f"🚨 Real crash detected at timestep {i}")
             crashed = True
             break
-
 
         target_pos = np.hstack([TARGET_POS[wp_counters[0], 0:2], INIT_XYZS[0, 2]])  # Same as what you send to controller
         tracking_error = np.linalg.norm(actual_pos - target_pos)
