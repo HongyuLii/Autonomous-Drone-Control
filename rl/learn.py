@@ -49,7 +49,7 @@ DEFAULT_AGENTS = 2
 DEFAULT_MA = False
 
 # TODO define some waypoints
-WAYPOINTS = np.array(
+sparse_wps = np.array(
     [
         [0.0, 0.0, 1.0],  # start
         [1.0, 0.0, 1.0],
@@ -57,6 +57,17 @@ WAYPOINTS = np.array(
         [3.0, 0.0, 1.0],
     ]
 )
+
+
+def interpolate(waypoints, resolution=0.1):
+    dists = np.cumsum([0] + [np.linalg.norm(waypoints[i + 1] - waypoints[i]) for i in range(len(waypoints) - 1)])
+    total_dist = dists[-1]
+    num_points = int(total_dist / resolution)
+    interp_fn = interp1d(dists, waypoints, axis=0, kind="linear")
+    return interp_fn(np.linspace(0, total_dist, num_points))
+
+
+WAYPOINTS = interpolate(sparse_wps)
 
 
 def run(
@@ -111,7 +122,7 @@ def run(
         render=False,
     )
     model.learn(
-        total_timesteps=1e7, 
+        total_timesteps=1e7,
         callback=eval_callback,
         log_interval=100,
     )

@@ -44,8 +44,8 @@ class FollowTrajectoryAviary(BaseRLAviary):
         self.target_waypoint = None
         self.final_bonus = final_bonus
 
-        self.TARGET_POS = np.array([0, 0, 1])
-        self.EPISODE_LEN_SEC = 8
+        # self.TARGET_POS = np.array([0, 0, 1])
+        self.EPISODE_LEN_SEC = 10 * 60
         super().__init__(
             drone_model=drone_model,
             num_drones=1,
