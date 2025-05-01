@@ -67,6 +67,8 @@ class FollowTrajectoryAviary(BaseRLAviary):
         Goes on top of BaseAviary reset function, just add in zeroing the waypoint index
         """
         self.current_wp_idx = 0
+        # pos = self._getDroneStateVector(0)[0:3]
+        # print(f"[DEBUG] Drone initial position: {pos}")
         return super().reset(seed=seed, options=options)
 
     ################################################################################
@@ -99,7 +101,7 @@ class FollowTrajectoryAviary(BaseRLAviary):
         """
         state = self._getDroneStateVector(0)
         target = self.waypoints[self.current_wp_idx]
-        ret = max(0, 2 - np.linalg.norm(target - state[0:3]) ** 4)  # TODO check if the **4 is really needed
+        ret = max(0, 2 - np.linalg.norm(target - state[0:3]))  # TODO check if the **4 is really needed
 
         # if we are at the final waypoint we want to give more reward
         if self.current_wp_idx == len(self.waypoints) - 1:
@@ -136,6 +138,7 @@ class FollowTrajectoryAviary(BaseRLAviary):
         if abs(state[0]) > 1.5 or abs(state[1]) > 1.5 or state[2] > 2.0:
             return True
 
+        # NOTE, drone should take off. Maybe don't fail on low altitude
         # Crashed: too low (on ground) or upside-down
         if state[2] < 0.05:
             return True  # Crashed into ground
@@ -152,28 +155,6 @@ class FollowTrajectoryAviary(BaseRLAviary):
 
         return False
 
-    # def _computeTruncated(self):
-    #     """Computes the current truncated value.
-
-    #     Returns
-    #     -------
-    #     bool
-    #         Whether the current episode timed out.
-
-    #     """
-    #     state = self._getDroneStateVector(0)
-    #     if (
-    #         abs(state[0]) > 1.5
-    #         or abs(state[1]) > 1.5
-    #         or state[2] > 2.0  # Truncate when the drone is too far away
-    #         or abs(state[7]) > 0.4
-    #         or abs(state[8]) > 0.4  # Truncate when the drone is too tilted
-    #     ):
-    #         return True
-    #     if self.step_counter / self.PYB_FREQ > self.EPISODE_LEN_SEC:
-    #         return True
-    #     else:
-    #         return False
 
     ################################################################################
     def _computeInfo(self):

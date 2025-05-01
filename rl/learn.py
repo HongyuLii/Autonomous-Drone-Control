@@ -68,6 +68,7 @@ def interpolate(waypoints, resolution=0.1):
 
 
 WAYPOINTS = interpolate(sparse_wps)
+initial_xyzs = np.array([[0.0, 0.0, 1.0]])
 
 
 def run(
@@ -86,7 +87,12 @@ def run(
 
     train_env = make_vec_env(
         FollowTrajectoryAviary,
-        env_kwargs=dict(waypoints=WAYPOINTS, obs=DEFAULT_OBS, act=DEFAULT_ACT),
+        env_kwargs=dict(
+            waypoints=WAYPOINTS,
+            initial_xyzs=initial_xyzs,
+            obs=DEFAULT_OBS,
+            act=DEFAULT_ACT,
+        ),
         n_envs=1,
         seed=0,
     )
