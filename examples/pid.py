@@ -32,8 +32,10 @@ from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
 from gym_pybullet_drones.utils.Logger import Logger
 from gym_pybullet_drones.utils.utils import sync, str2bool
 from trajectory_planner.bfs import generate_trajectory
-from trajectory_planner.bfs import cell_to_world
-from obstacle import Obstacle
+from trajectory_planner.bfs import cell_to_world, world_to_cell
+from trajectory_planner.obstacle import Obstacle
+
+from test_scenarios import test_scenarios_2, DENSE_OBSTACLES
 
 DEFAULT_DRONES = DroneModel("cf2x")
 DEFAULT_NUM_DRONES = 1
@@ -44,8 +46,8 @@ DEFAULT_PLOT = True
 DEFAULT_USER_DEBUG_GUI = False
 DEFAULT_OBSTACLES = False
 DEFAULT_SIMULATION_FREQ_HZ = 240
-DEFAULT_CONTROL_FREQ_HZ = 60
-DEFAULT_DURATION_SEC = 12
+DEFAULT_CONTROL_FREQ_HZ = 48
+DEFAULT_DURATION_SEC = 10
 DEFAULT_OUTPUT_FOLDER = 'results'
 DEFAULT_COLAB = False
 
@@ -65,32 +67,39 @@ def run(
         colab=DEFAULT_COLAB
         ):
     #### Initialize the simulation #############################
-    H = 0.2  # Set desired flight altitude
-    INIT_XYZS = np.array([[0.0, 0.0, H] for _ in range(num_drones)])  # Start all drones at (0, 0, 0.5)
-    INIT_RPYS = np.array([[0, 0, 0] for _ in range(num_drones)])  # No initial rotation
+    H = 0.15  # Set desired flight altitude
+    INIT_XYZS = np.array([[0.0, 0.0, H]])  # Start all drones at (0, 0, 0.5)
+    INIT_RPYS = np.array([[0, 0, 0]])  # No initial rotation
 
     #### Initialize a bfs trajectory ######################
-    PERIOD = 15
+    PERIOD = duration_sec
     NUM_WP = control_freq_hz * PERIOD
 
     # Define start and end of the path (x, y, z)
     start_pos = INIT_XYZS[0].copy()
-    #INIT_XYZS[0].copy()  # start where drone 0 is initialized
-    end_pos = np.array([4.0, 4.0, H])  # move 6 meters along x
+    end_pos = test_scenarios_2[10]
+    #np.array([4.0, 4.0, H])  # move 6 meters along x
 
-    additional_obstacles = [
-        Obstacle(type_="small", base_cell=(9,9)),
-        Obstacle(type_="small", base_cell=(7,4)),
-        Obstacle(type_="small", base_cell=(10,10)),
-        Obstacle(type_="big", base_cell=(15,15))
-    ]
+    additional_obstacles = DENSE_OBSTACLES
+    # [
+    #     Obstacle(type_="small", base_cell=(9,9)),
+    #     Obstacle(type_="small", base_cell=(7,4))
+    #     # Obstacle(type_="small", base_cell=(10,10)),
+    #     # Obstacle(type_="big", base_cell=(12,12))
+    # ]
     # additional_obstacles = None
 
     # Linearly interpolate between start and end
     TARGET_POS = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=additional_obstacles)
+    # Extend trajectory by 1 second at control frequency
+    num_extra_steps = control_freq_hz * 1  # 1 second worth of steps
+    last_pos = TARGET_POS[-1]
+    extra = np.tile(last_pos, (num_extra_steps, 1))
+    TARGET_POS = np.vstack([TARGET_POS, extra])
 
-    wp_counters = np.array([0 for _ in range(num_drones)])  # All drones start at wp 0
-
+    target_cell = world_to_cell(TARGET_POS[-1])
+    print("sdf")
+    print(len(TARGET_POS))
     #### Create the environment ################################
     env = CtrlAviary(drone_model=drone,
                         num_drones=num_drones,
@@ -122,17 +131,19 @@ def run(
                     )
 
     #### Initialize the controllers ############################
+
     if drone in [DroneModel.CF2X, DroneModel.CF2P]:
-        ctrl = [DSLPIDControl(drone_model=drone) for i in range(num_drones)]
+        ctrl = DSLPIDControl(drone_model=drone)
 
     #### Run the simulation ####################################
-    action = np.zeros((num_drones,4))
+    action = np.zeros((1,4))
 
     errors = []        # List to store error at each step
     total_error = 0.0  # Sum of all errors
+
     input("🛫 Press Enter to start the simulation...")
     START = time.time()
-    for i in range(0, int(duration_sec*env.CTRL_FREQ)):
+    for i in range(0, int((duration_sec+1)*env.CTRL_FREQ)):
 
         #### Make it rain rubber ducks #############################
         # if i/env.SIM_FREQ>5 and i%10==0 and i/env.SIM_FREQ<10: p.loadURDF("duck_vhacd.urdf", [0+random.gauss(0, 0.3),-0.5+random.gauss(0, 0.3),3], p.getQuaternionFromEuler([random.randint(0,360),random.randint(0,360),random.randint(0,360)]), physicsClientId=PYB_CLIENT)
@@ -144,56 +155,53 @@ def run(
         actual_pos = obs[0][0:3]  # X, Y, Z
         actual_vel = obs[0][10:13]
 
+        current_cell = world_to_cell(actual_pos)
+        if current_cell == target_cell:
+            print(f"✅ Reached final target cell {target_cell} at timestep {i}")
+            # Just hold the final target position from now on
+            target_pos = np.hstack([TARGET_POS[-1, 0:2], INIT_XYZS[0,2]])
+            break
+        else:
+            target_pos = np.hstack([TARGET_POS[i, 0:2], INIT_XYZS[0,2]])
+
+        # Fail if out of 4x4 grid bounds
+        if not (0.0 <= actual_pos[0] <= 5.0 and 0.0 <= actual_pos[1] <= 5.0):
+            print(f"❌ Drone went out of bounds at timestep {i}: position {actual_pos}")
+            break
+            
         # If height is very low (near ground) AND velocity is very low (stopped), capturing crashing!!!!!
         if actual_pos[2] < 0.07 and np.linalg.norm(actual_vel) < 0.2:
             print(f"🚨 Real crash detected at timestep {i}")
             crashed = True
             break
 
-        target_pos = np.hstack([TARGET_POS[wp_counters[0], 0:2], INIT_XYZS[0, 2]])  # Same as what you send to controller
+        target_pos = np.hstack([TARGET_POS[i, 0:2], INIT_XYZS[0,2]])  # Same as what you send to controller
         tracking_error = np.linalg.norm(actual_pos - target_pos)
         errors.append(tracking_error)
         total_error += tracking_error
 
 
         #### Compute control for the current way point #############
-        for j in range(num_drones):
-            action[j, :], _, _ = ctrl[j].computeControlFromState(control_timestep=env.CTRL_TIMESTEP,
-                                                                    state=obs[j],
-                                                                    target_pos=np.hstack([TARGET_POS[wp_counters[j], 0:2], INIT_XYZS[j, 2]]),
-                                                                    # target_pos=INIT_XYZS[j, :] + TARGET_POS[wp_counters[j], :],
-                                                                    target_rpy=INIT_RPYS[j, :]
-                                                                    )
 
-        #### Go to the next way point and loop #####################
-        for j in range(num_drones):
-            #wp_counters[j] = wp_counters[j] + 1 if wp_counters[j] < (NUM_WP-1) else 0
-
-            if wp_counters[j] < NUM_WP - 1:
-                wp_counters[j] += 1
+        action[0, :], _, _ = ctrl.computeControlFromState(
+                                    control_timestep=env.CTRL_TIMESTEP,
+                                    state=obs[0],
+                                    target_pos=target_pos,               # Already includes [x, y, fixed z]
+                                    target_rpy=INIT_RPYS[0, :]                 # Already a 1D array [roll, pitch, yaw]
+                                )
 
         #### Log the simulation ####################################
-        for j in range(num_drones):
-            wp_idx = min(wp_counters[j], TARGET_POS.shape[0] - 1)  # ✅ safe index
-            logger.log(
-                drone=j,
+        logger.log(
+                drone=0,
                 timestamp=i/env.CTRL_FREQ,
-                state=obs[j],
+                state=obs[0],
                 control=np.hstack([
-                    TARGET_POS[wp_idx, 0:2],          # ✅ use safe index
-                    INIT_XYZS[j, 2],
-                    INIT_RPYS[j, :],
+                    TARGET_POS[i, 0:2],          # ✅ use safe index
+                    INIT_XYZS[0,2],
+                    INIT_RPYS[0, :],
                     np.zeros(6)
                 ])
-            )
-
-        # for j in range(num_drones):
-        #     logger.log(drone=j,
-        #                timestamp=i/env.CTRL_FREQ,
-        #                state=obs[j],
-        #                control=np.hstack([TARGET_POS[wp_counters[j], 0:2], INIT_XYZS[j, 2], INIT_RPYS[j, :], np.zeros(6)])
-        #                # control=np.hstack([INIT_XYZS[j, :]+TARGET_POS[wp_counters[j], :], INIT_RPYS[j, :], np.zeros(6)])
-        #                )
+        )
 
         #### Printout ##############################################
         env.render()
@@ -202,7 +210,7 @@ def run(
         if gui:
             sync(i, START, env.CTRL_TIMESTEP)
 
-    avg_error = total_error / len(errors)
+    avg_error = total_error / min(len(errors), int((duration_sec)*env.CTRL_FREQ))
     max_error = max(errors)
     print(f"\nTracking Error Summary:")
     print(f"Average error: {avg_error:.3f} meters")
@@ -214,11 +222,11 @@ def run(
 
     #### Save the simulation results ###########################
     logger.save()
-    logger.save_as_csv("pid") # Optional CSV save
+    #logger.save_as_csv("pid") # Optional CSV save
 
     #### Plot the simulation results ###########################
-    if plot:
-        logger.plot()
+    # if plot:
+    #     logger.plot()
 
 if __name__ == "__main__":
     #### Define and parse (optional) arguments for the script ##

@@ -169,7 +169,9 @@ class PathFollowingAviary(BaseRLAviary):
         """
         state = self._getDroneStateVector(0)
         x, y, z = state[0:3]
-    
+
+        if not (0.15 <= z <= 0.25):
+            return True
         if not (0.0 <= x <= 4.0 and 0.0 <= y <= 4.0):
             return True  # End the episode
         if (abs(state[0]) > 1.5 or abs(state[1]) > 1.5 or state[2] > 2.0 # Truncate when the drone is too far away
