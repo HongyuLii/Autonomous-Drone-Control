@@ -43,6 +43,7 @@ class FollowTrajectoryAviary(BaseRLAviary):
         self.wp_threshold = wp_threshold  # how close to the waypoint we want to get
         self.target_waypoint = None
         self.final_bonus = final_bonus
+        self.reached_altitude = False
 
         # self.TARGET_POS = np.array([0, 0, 1])
         self.EPISODE_LEN_SEC = 10 * 60
@@ -60,6 +61,9 @@ class FollowTrajectoryAviary(BaseRLAviary):
             act=act,
         )
 
+        # print(f"[DEBUG]: kf: {self.KF:.3e}, km: {self.KM:.3e}")
+        # check if it being parsed properly to avoid rounding errors
+
     ################################################################################
 
     def reset(self, seed=None, options=None):
@@ -67,6 +71,7 @@ class FollowTrajectoryAviary(BaseRLAviary):
         Goes on top of BaseAviary reset function, just add in zeroing the waypoint index
         """
         self.current_wp_idx = 0
+        # print(f"DEBUG [RESET]")
         # pos = self._getDroneStateVector(0)[0:3]
         # print(f"[DEBUG] Drone initial position: {pos}")
         return super().reset(seed=seed, options=options)
@@ -75,8 +80,13 @@ class FollowTrajectoryAviary(BaseRLAviary):
 
     def step(self, action):
         obs, reward, terminated, truncated, info = super().step(action)
-        pos = self._getDroneStateVector(0)[0:3]
+        state = self._getDroneStateVector(0)
+        pos = state[0:3]
         self._update_target_waypoint(pos)
+        if terminated:
+            print(
+                f"[DEBUG] Terminated at step 1: z = {pos[2]}, vel = {state[10:13]}, rpy = {state[7:10]}"
+            )
         return obs, reward, terminated, truncated, info
 
     ################################################################################
@@ -84,6 +94,9 @@ class FollowTrajectoryAviary(BaseRLAviary):
     def _update_target_waypoint(self, pos):
         target = self.waypoints[self.current_wp_idx]
         if np.linalg.norm(pos - target) < self.wp_threshold:
+            # print(
+            #     f"DEBUG [update_wp]: updating waypoint: {self.current_wp_idx}, total wps: {len(self.waypoints)}"
+            # )
             self.current_wp_idx = min(self.current_wp_idx + 1, len(self.waypoints) - 1)
 
     ################################################################################
@@ -101,12 +114,19 @@ class FollowTrajectoryAviary(BaseRLAviary):
         """
         state = self._getDroneStateVector(0)
         target = self.waypoints[self.current_wp_idx]
-        ret = max(0, 2 - np.linalg.norm(target - state[0:3]))  # TODO check if the **4 is really needed
+
+        # print(f"DEBUG [COMPUTE_REWARD]: position: {state[0:3]}, target: {target}")
+
+        ret = max(0, 2 - np.linalg.norm(target - state[0:3]))
 
         # if we are at the final waypoint we want to give more reward
         if self.current_wp_idx == len(self.waypoints) - 1:
             if np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold:
                 ret *= 2.0
+
+        if not self.reached_altitude and state[3] >= 0.95:
+            reward += 10.0
+            self.reached_altitude = True  # Use env state to prevent repeat reward
         return ret
 
     ################################################################################
@@ -124,37 +144,33 @@ class FollowTrajectoryAviary(BaseRLAviary):
         if self.current_wp_idx == len(self.waypoints) - 1:
             if np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold:
                 return True
+            # print(f"DEBUG [compute_terminated]: episode done")
         return False
 
     ################################################################################
     def _computeTruncated(self):
+        """Computes the current truncated value.
+
+        Test truncating later to give more reward signal for random actions
+
+        Returns
+        -------
+        bool
+            Whether the current episode timed out.
+
         """
-        Custom compute truncated to check for crash and inversion
-        """
-
-        state = self._getDroneStateVector(0)
-
-        # Position out of bounds
-        if abs(state[0]) > 1.5 or abs(state[1]) > 1.5 or state[2] > 2.0:
-            return True
-
-        # NOTE, drone should take off. Maybe don't fail on low altitude
-        # Crashed: too low (on ground) or upside-down
-        if state[2] < 0.05:
-            return True  # Crashed into ground
-
-        # Excessive pitch/roll
-        pitch = state[7]
-        roll = state[6]
-        if abs(roll) > 0.5 or abs(pitch) > 0.5:
-            return True  # Too tilted
-
-        # Time limit
-        if self.step_counter / self.PYB_FREQ > self.EPISODE_LEN_SEC:
-            return True
+        states = np.array([self._getDroneStateVector(i) for i in range(self.NUM_DRONES)])
+        for i in range(self.NUM_DRONES):
+            if (
+                abs(states[i][0]) > 15.0
+                or abs(states[i][1]) > 15.0
+                or states[i][2] > 15.0  # Truncate when a drones is too far away
+                or abs(states[i][7]) > 1.0
+                or abs(states[i][8]) > 1.0  # Truncate when a drone is too tilted
+            ):
+                return True
 
         return False
-
 
     ################################################################################
     def _computeInfo(self):
