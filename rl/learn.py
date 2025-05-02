@@ -27,7 +27,13 @@ from stable_baselines3 import PPO, A2C
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.callbacks import EvalCallback, StopTrainingOnRewardThreshold
 from stable_baselines3.common.evaluation import evaluate_policy
-from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecEnv, VecVideoRecorder
+from stable_baselines3.common.vec_env import (
+    DummyVecEnv,
+    SubprocVecEnv,
+    VecEnv,
+    VecVideoRecorder,
+    VecNormalize,
+)
 
 from gym_pybullet_drones.utils.Logger import Logger
 from gym_pybullet_drones.envs.HoverAviary import HoverAviary
@@ -45,18 +51,18 @@ DEFAULT_OUTPUT_FOLDER = "results"
 DEFAULT_COLAB = False
 
 DEFAULT_OBS = ObservationType("kin")  # 'kin' or 'rgb'
-DEFAULT_ACT = ActionType("one_d_rpm")  # 'rpm' or 'pid' or 'vel' or 'one_d_rpm' or 'one_d_pid'
+DEFAULT_ACT = ActionType("rpm")  # 'rpm' or 'pid' or 'vel' or 'one_d_rpm' or 'one_d_pid'
 DEFAULT_AGENTS = 2
 DEFAULT_MA = False
 
 # TODO define some waypoints
 sparse_wps = np.array(
     [
-        [0.0, 0.0, 0.1],  # start
-        [0.0, 0.0, 1.0],  # lift off
-        [1.0, 0.0, 1.0],
-        [2.0, 0.0, 1.0],
-        [3.0, 0.0, 1.0],
+        # [0.0, 0.0, 0.1],  # start
+        # [0.0, 0.0, 1.0],  # lift off commented out, our drone should learn to fly 3d and not just bob up and down
+        # [1.0, 0.0, 1.0],
+        # [2.0, 0.0, 1.0],
+        [1.0, 0.0, 0.5],
     ]
 )
 
@@ -84,8 +90,9 @@ def interpolate(waypoints, resolution=0.1):
     return interp_fn(np.linspace(0, total_dist, num_points))
 
 
-WAYPOINTS = interpolate(sparse_wps)
-# initial_xyzs = np.array([[0.0, 0.0, 1.0]])
+WAYPOINTS = sparse_wps
+# WAYPOINTS = interpolate(sparse_wps)
+initial_xyzs = np.array([[0.0, 0.0, 0.1]])
 
 
 def run(
@@ -111,7 +118,7 @@ def run(
         FollowTrajectoryAviary,
         env_kwargs=dict(
             waypoints=WAYPOINTS,
-            # initial_xyzs=initial_xyzs,
+            initial_xyzs=initial_xyzs,
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
             # user_debug_gui=False,
@@ -120,6 +127,8 @@ def run(
         seed=0,
         vec_env_cls=SubprocVecEnv,
     )
+
+    # train_env = VecNormalize(train_env, norm_obs=True, norm_reward=True, clip_reward=10.0)
 
     eval_env = make_vec_env(
         FollowTrajectoryAviary,
@@ -136,13 +145,13 @@ def run(
 
     # Set up video recording
 
-    train_env = VecVideoRecorder(
-        train_env,
-        video_folder=f"{filename}/videos",
-        record_video_trigger=lambda step: step % 5e5 == 0,  # record every N timesteps
-        video_length=1000,
-        name_prefix="ppo_train",
-    )
+    # train_env = VecVideoRecorder(
+    #     train_env,
+    #     video_folder=f"{filename}/videos",
+    #     record_video_trigger=lambda step: step % 5e5 == 0,  # record every N timesteps
+    #     video_length=1000,
+    #     name_prefix="ppo_train",
+    # )
 
     eval_env = VecVideoRecorder(
         eval_env,
@@ -166,7 +175,6 @@ def run(
     model = PPO(  # use a2c instead of ppo
         "MlpPolicy",
         train_env,
-        # tensorboard_log=filename+'/tb/',
         batch_size=4096,  # factor of n_envs + n_steps according to warning
         n_steps=4096,
         n_epochs=10,
@@ -178,7 +186,7 @@ def run(
         vf_coef=0.5,
         max_grad_norm=0.5,
         policy_kwargs=policy_kwargs,
-        device="cpu",
+        device="cuda",
         verbose=1,
     )
 
@@ -196,10 +204,14 @@ def run(
         render=False,
     )
     model.learn(
-        total_timesteps=1e6,
+        total_timesteps=10e6,
         callback=eval_callback,
         log_interval=1,
     )
+
+    # cleanup
+    eval_env.close()
+    train_env.close()
 
     #### Save the model ########################################
     model.save(filename + "/final_model.zip")

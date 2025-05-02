@@ -119,3 +119,9 @@ def interpolate(waypoints, resolution=0.1):
 1. Start the drone at a fixed point each time and follow a precomputed trajectory
 2. Each time a controller successfully finished a "course" we increase the difficulty by adding obstacles, making the trajectory more complicated or simulating wind and noise
 3. We measure the key metrics and log to compare 
+
+
+## PID teacher forcing 
+
+PID RPMS action space 4d vector for each motor --> 1 RPM per motor? 
+

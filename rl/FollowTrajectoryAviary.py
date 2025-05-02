@@ -122,6 +122,10 @@ class FollowTrajectoryAviary(BaseRLAviary):
             - add very low exp increasing penalty for idleness --> don't penalize random idleness early on but more later
             - add penalty for staying too close to the previous waypoint --> we want to encourage the drone to advance to the next wps
 
+        TODO
+            - don't reward waypoints twice to prevent up down oscillation
+            - give some + incentive for getting closer to the final goal throughout
+
         Returns
         -------
         float
@@ -152,20 +156,25 @@ class FollowTrajectoryAviary(BaseRLAviary):
         # ret -= 0.001 * self.step_counter # NOTE, maybe uncomment this
 
         # we want to incentivize the drone to take off
-        if not self.reached_altitude:
-            # more incentivizing
-            if state[2] >= 0.5:
-                self.reached_altitude = True
-            else:
-                ret -= 0.5
+        # if not self.reached_altitude:
+        #     # more incentivizing
+        #     if state[2] >= 0.99:
+        #         self.reached_altitude = True
+        #     else:
+        #         ret -= 0.5
 
         # encourage having velocity
         if np.linalg.norm(state[10:13]) < 0.1:
             ret -= 0.01
 
+        # # add proximity term
+        proximity = np.linalg.norm(state[0:3] - self.waypoints[-1])
+        prox_scale = 1 / (1 + proximity)  # for no div by 0
+        ret += prox_scale
+
         # if we are at the final waypoint we want to give more reward
         if self.current_wp_idx == len(self.waypoints) - 1:
-            if np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold:
+            if proximity < self.wp_threshold:
                 ret += 2.0 * max(0.0, 1.0 - time_penalty)
 
         return ret
