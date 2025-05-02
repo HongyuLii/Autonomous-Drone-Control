@@ -77,17 +77,8 @@ def run(
 
     # Define start and end of the path (x, y, z)
     start_pos = INIT_XYZS[0].copy()
-    end_pos = test_scenarios_2[10]
-    #np.array([4.0, 4.0, H])  # move 6 meters along x
-
-    additional_obstacles = DENSE_OBSTACLES
-    # [
-    #     Obstacle(type_="small", base_cell=(9,9)),
-    #     Obstacle(type_="small", base_cell=(7,4))
-    #     # Obstacle(type_="small", base_cell=(10,10)),
-    #     # Obstacle(type_="big", base_cell=(12,12))
-    # ]
-    # additional_obstacles = None
+    end_pos = np.array([4.0, 4.0, H])
+    additional_obstacles = []
 
     # Linearly interpolate between start and end
     TARGET_POS = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=additional_obstacles)
@@ -98,8 +89,6 @@ def run(
     TARGET_POS = np.vstack([TARGET_POS, extra])
 
     target_cell = world_to_cell(TARGET_POS[-1])
-    print("sdf")
-    print(len(TARGET_POS))
     #### Create the environment ################################
     env = CtrlAviary(drone_model=drone,
                         num_drones=num_drones,
@@ -140,7 +129,7 @@ def run(
 
     errors = []        # List to store error at each step
     total_error = 0.0  # Sum of all errors
-
+    finish_status = 4 #timeout
     input("🛫 Press Enter to start the simulation...")
     START = time.time()
     for i in range(0, int((duration_sec+1)*env.CTRL_FREQ)):
@@ -160,19 +149,19 @@ def run(
             print(f"✅ Reached final target cell {target_cell} at timestep {i}")
             # Just hold the final target position from now on
             target_pos = np.hstack([TARGET_POS[-1, 0:2], INIT_XYZS[0,2]])
+            finish_status = 1
             break
-        else:
-            target_pos = np.hstack([TARGET_POS[i, 0:2], INIT_XYZS[0,2]])
 
         # Fail if out of 4x4 grid bounds
         if not (0.0 <= actual_pos[0] <= 5.0 and 0.0 <= actual_pos[1] <= 5.0):
             print(f"❌ Drone went out of bounds at timestep {i}: position {actual_pos}")
+            finish_status = 3
             break
             
         # If height is very low (near ground) AND velocity is very low (stopped), capturing crashing!!!!!
         if actual_pos[2] < 0.07 and np.linalg.norm(actual_vel) < 0.2:
             print(f"🚨 Real crash detected at timestep {i}")
-            crashed = True
+            finish_status = 2
             break
 
         target_pos = np.hstack([TARGET_POS[i, 0:2], INIT_XYZS[0,2]])  # Same as what you send to controller
