@@ -27,7 +27,7 @@ from stable_baselines3 import PPO, A2C
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.callbacks import EvalCallback, StopTrainingOnRewardThreshold
 from stable_baselines3.common.evaluation import evaluate_policy
-from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecEnv
+from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecEnv, VecVideoRecorder
 
 from gym_pybullet_drones.utils.Logger import Logger
 from gym_pybullet_drones.envs.HoverAviary import HoverAviary
@@ -98,9 +98,14 @@ def run(
     local=True,
 ):
 
+    N_ENVS = 32
+
     timestamp = datetime.now().strftime("%m.%d.%Y_%H.%M.%S")
-    filename = os.path.join(output_folder, "save-" + timestamp)
+    filename = os.path.join(output_folder, "PPO-" + timestamp)
     os.makedirs(filename + "/", exist_ok=True)
+
+    with open(f"{filename}/metadata.txt", "w") as f:
+        f.write(f"Number of parallel envs: {N_ENVS}\nWaypoints: {WAYPOINTS}")
 
     train_env = make_vec_env(
         FollowTrajectoryAviary,
@@ -111,10 +116,11 @@ def run(
             act=DEFAULT_ACT,
             # user_debug_gui=False,
         ),
-        n_envs=4,
+        n_envs=32,
         seed=0,
         vec_env_cls=SubprocVecEnv,
     )
+
     eval_env = make_vec_env(
         FollowTrajectoryAviary,
         env_kwargs=dict(
@@ -128,13 +134,31 @@ def run(
         vec_env_cls=SubprocVecEnv,  # instead of dummy vec env to suppress warnings
     )
 
+    # Set up video recording
+
+    train_env = VecVideoRecorder(
+        train_env,
+        video_folder=f"{filename}/videos",
+        record_video_trigger=lambda step: step % 5e5 == 0,  # record every N timesteps
+        video_length=1000,
+        name_prefix="ppo_train",
+    )
+
+    eval_env = VecVideoRecorder(
+        eval_env,
+        video_folder=f"{filename}/videos",
+        record_video_trigger=lambda step: step % 1e4 == 0,  # record every N timesteps
+        video_length=10000,
+        name_prefix="ppo_eval",
+    )
+
     #### Check the environment's spaces ########################
     print("[INFO] Action space:", train_env.action_space)
     print("[INFO] Observation space:", train_env.observation_space)
 
     #### Train the model #######################################
     policy_kwargs = dict(
-        net_arch=dict(pi=[1024, 512], vf=[1024, 512]),
+        net_arch=dict(pi=[256, 256], vf=[256, 256]),
         # net_arch=dict(pi=[2048, 2048, 2048, 1024, 512], vf=[2048, 2048, 2048, 1024, 512]),
         ortho_init=True,
     )
@@ -144,9 +168,9 @@ def run(
         train_env,
         # tensorboard_log=filename+'/tb/',
         batch_size=4096,  # factor of n_envs + n_steps according to warning
-        n_steps=int(4096 / 2),
+        n_steps=4096,
         n_epochs=10,
-        learning_rate=2.5e-4,
+        learning_rate=3e-4,
         gamma=0.99,
         gae_lambda=0.95,
         clip_range=0.2,
@@ -180,91 +204,6 @@ def run(
     #### Save the model ########################################
     model.save(filename + "/final_model.zip")
     print(filename)
-
-    #### Print training progression ############################
-
-    # with np.load(filename + "/evaluations.npz") as data:
-    #     for j in range(data["timesteps"].shape[0]):
-    #         print(str(data["timesteps"][j]) + "," + str(data["results"][j][0]))
-
-    ############################################################
-    ############################################################
-    ############################################################
-    ############################################################
-    ############################################################
-
-    # if os.path.isfile(filename + "/final_model.zip"):
-    #     path = filename + "/final_model.zip"
-    # if os.path.isfile(filename + "/best_model.zip"):
-    #     path = filename + "/best_model.zip"
-    # else:
-    #     print("[ERROR]: no model under the specified path", filename)
-    # model = PPO.load(path)
-
-    # # === Create test env to render (GUI or video) ===
-    # test_env = FollowTrajectoryAviary(
-    #     waypoints=WAYPOINTS,
-    #     # gui=gui,
-    #     gui=False,
-    #     record=record_video,
-    #     obs=DEFAULT_OBS,
-    #     act=DEFAULT_ACT,
-    # )
-
-    # logger = Logger(
-    #     logging_freq_hz=int(test_env.CTRL_FREQ),
-    #     num_drones=1,
-    #     output_folder=filename,
-    #     colab=colab,
-    # )
-
-    # mean_reward, std_reward = evaluate_policy(model, test_env, n_eval_episodes=5)
-    # print("\n\n\nMean reward ", mean_reward, " +- ", std_reward, "\n\n")
-
-    # obs, info = test_env.reset(seed=42, options={})
-    # start = time.time()
-    # for i in range((test_env.EPISODE_LEN_SEC + 2) * test_env.CTRL_FREQ):
-    #     action, _states = model.predict(obs, deterministic=True)
-    #     obs, reward, terminated, truncated, info = test_env.step(action)
-    #     obs2 = obs.squeeze()
-    #     act2 = action.squeeze()
-    #     print(
-    #         "Obs:",
-    #         obs,
-    #         "\tAction",
-    #         action,
-    #         "\tReward:",
-    #         reward,
-    #         "\tTerminated:",
-    #         terminated,
-    #         "\tTruncated:",
-    #         truncated,
-    #     )
-    #     if DEFAULT_OBS == ObservationType.KIN:
-    #         if not multiagent:
-    #             logger.log(
-    #                 drone=0,
-    #                 timestamp=i / test_env.CTRL_FREQ,
-    #                 state=np.hstack([obs2[0:3], np.zeros(4), obs2[3:15], act2]),
-    #                 control=np.zeros(12),
-    #             )
-    #         else:
-    #             for d in range(DEFAULT_AGENTS):
-    #                 logger.log(
-    #                     drone=d,
-    #                     timestamp=i / test_env.CTRL_FREQ,
-    #                     state=np.hstack([obs2[d][0:3], np.zeros(4), obs2[d][3:15], act2[d]]),
-    #                     control=np.zeros(12),
-    #                 )
-    #     test_env.render()
-    #     print(terminated)
-    #     sync(i, start, test_env.CTRL_TIMESTEP)
-    #     if terminated:
-    #         obs = test_env.reset(seed=42, options={})
-    # test_env.close()
-
-    # if plot and DEFAULT_OBS == ObservationType.KIN:
-    #     logger.plot()
 
 
 if __name__ == "__main__":

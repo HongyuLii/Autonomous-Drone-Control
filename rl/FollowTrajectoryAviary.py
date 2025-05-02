@@ -1,4 +1,7 @@
 import numpy as np
+import pybullet as p
+import cv2
+
 
 from gym_pybullet_drones.envs.BaseRLAviary import BaseRLAviary
 from gym_pybullet_drones.utils.enums import DroneModel, Physics, ActionType, ObservationType
@@ -23,7 +26,7 @@ class FollowTrajectoryAviary(BaseRLAviary):
     def __init__(
         self,
         waypoints: np.array = None,
-        wp_threshold: float = 0.25,
+        wp_threshold: float = 0.05,
         final_bonus: float = 2.0,
         drone_model: DroneModel = DroneModel.CF2X,
         initial_xyzs=None,
@@ -44,9 +47,9 @@ class FollowTrajectoryAviary(BaseRLAviary):
         self.target_waypoint = None
         self.final_bonus = final_bonus
         self.reached_altitude = False
+        self.render_mode = "rgb_array"
+        self.wp_reward_scale = np.ones(len(waypoints))
 
-        # self.TARGET_POS = np.array([0, 0, 1])
-        self.EPISODE_LEN_SEC = 10 * 60
         super().__init__(
             drone_model=drone_model,
             num_drones=1,
@@ -60,6 +63,12 @@ class FollowTrajectoryAviary(BaseRLAviary):
             obs=obs,
             act=act,
         )
+
+        # self.TARGET_POS = np.array([0, 0, 1])
+        self.EPISODE_LEN_SEC = 30
+
+        # time / physics frequency
+        self.steps_per_episode = self.EPISODE_LEN_SEC / self.PYB_FREQ
 
         # print(f"[DEBUG]: kf: {self.KF:.3e}, km: {self.KM:.3e}")
         # check if it being parsed properly to avoid rounding errors
@@ -106,28 +115,61 @@ class FollowTrajectoryAviary(BaseRLAviary):
 
         We have an interpolated trajectory so we want to compute the reward based off of progression along it
 
+        Only allow one reward for a waypoint. This means that the drone won't get rewarded for hanging out at a waypoint without moving.
+
+        NOTE
+        Add penalities for idleness, hanging around previous locations for too long
+            - add very low exp increasing penalty for idleness --> don't penalize random idleness early on but more later
+            - add penalty for staying too close to the previous waypoint --> we want to encourage the drone to advance to the next wps
+
         Returns
         -------
         float
             The reward.
 
         """
+
         state = self._getDroneStateVector(0)
         target = self.waypoints[self.current_wp_idx]
+        previous_wp = self.waypoints[max(0, self.current_wp_idx - 1)]
 
         # print(f"DEBUG [COMPUTE_REWARD]: position: {state[0:3]}, target: {target}")
 
-        ret = max(0, 2 - np.linalg.norm(target - state[0:3]))
+        # base reward computed from distance to the target waypoint. Don't allow negative returns
+        dist = np.linalg.norm(target - state[0:3])
+        ret = 1.0 / (1.0 + dist**2)  # smoother reward
+
+        # add reward if it moves toward the next waypoint
+        progress = np.linalg.norm(previous_wp - state[0:3]) - dist
+        ret += np.clip(progress, 0, 0.5)
+
+        # add bonus for reaching waypoint, discount the reward for reaching it later
+        time_penalty = self.step_counter / self.steps_per_episode
+        if np.linalg.norm(state[0:3] - target) < self.wp_threshold:
+            ret += 1.0 * max(0.0, 1.0 - time_penalty)
+
+        # scale a penalty with the number of timesteps to encourage moving
+        # ret -= 0.001 * self.step_counter # NOTE, maybe uncomment this
+
+        # we want to incentivize the drone to take off
+        if not self.reached_altitude:
+            # more incentivizing
+            if state[2] >= 0.5:
+                self.reached_altitude = True
+            else:
+                ret -= 0.5
+
+        # encourage having velocity
+        if np.linalg.norm(state[10:13]) < 0.1:
+            ret -= 0.01
 
         # if we are at the final waypoint we want to give more reward
         if self.current_wp_idx == len(self.waypoints) - 1:
             if np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold:
-                ret *= 2.0
+                ret += 2.0 * max(0.0, 1.0 - time_penalty)
 
-        if not self.reached_altitude and state[3] >= 0.95:
-            reward += 10.0
-            self.reached_altitude = True  # Use env state to prevent repeat reward
         return ret
+        # return np.clip(ret, -10, 10)
 
     ################################################################################
 
@@ -170,7 +212,10 @@ class FollowTrajectoryAviary(BaseRLAviary):
             ):
                 return True
 
-        return False
+        if self.step_counter / self.PYB_FREQ > self.EPISODE_LEN_SEC:
+            return True
+        else:
+            return False
 
     ################################################################################
     def _computeInfo(self):
@@ -182,3 +227,61 @@ class FollowTrajectoryAviary(BaseRLAviary):
                 and np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold
             ),
         }
+
+    ################################################################################
+
+    def render(self, mode="rgb_array"):
+        """
+        Custom render function to visualize training and testing
+        """
+        if mode != "rgb_array":
+            return super().render(mode=mode)  # fallback to BaseAviary render
+
+        target_pos = self.pos[0]  # 0th drone from baseAviary env
+
+        view_matrix = p.computeViewMatrixFromYawPitchRoll(
+            cameraTargetPosition=target_pos.tolist(),  # Look at drone
+            distance=3.0,  # Distance from target
+            yaw=45,  # Horizontal angle (deg)
+            pitch=-30,  # Vertical angle (deg)
+            roll=0,  # Camera roll
+            upAxisIndex=2,  # Z-up
+            physicsClientId=self.CLIENT,
+        )
+
+        proj_matrix = p.computeProjectionMatrixFOV(
+            fov=60,
+            aspect=1.0,
+            nearVal=0.1,
+            farVal=100.0,
+        )
+
+        (_, _, px, _, _) = p.getCameraImage(
+            width=640,
+            height=480,
+            viewMatrix=view_matrix,
+            projectionMatrix=proj_matrix,
+            renderer=p.ER_BULLET_HARDWARE_OPENGL,
+            physicsClientId=self.CLIENT,
+        )
+
+        frame = np.array(px, dtype=np.uint8)[..., :3]
+        frame = np.ascontiguousarray(frame)
+
+        state = self._getDroneStateVector(0)
+        pos = state[0:3]
+        text = f"Pos: ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f})"
+
+        # Draw white text at top-left
+        cv2.putText(
+            frame,
+            text,
+            (10, 30),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (0, 0, 0),  # BGR white
+            2,
+            lineType=cv2.LINE_AA,
+        )
+
+        return frame  # jsut rgb frame
