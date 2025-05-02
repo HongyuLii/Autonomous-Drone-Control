@@ -133,6 +133,8 @@ class FollowTrajectoryAviary(BaseRLAviary):
 
         """
 
+        # TODO: extra_loss = NORM(RPM from PID RPM from RL)
+
         state = self._getDroneStateVector(0)
         target = self.waypoints[self.current_wp_idx]
         previous_wp = self.waypoints[max(0, self.current_wp_idx - 1)]

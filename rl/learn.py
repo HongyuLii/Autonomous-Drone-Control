@@ -106,13 +106,16 @@ def run(
 ):
 
     N_ENVS = 32
+    total_steps = 10e6
 
     timestamp = datetime.now().strftime("%m.%d.%Y_%H.%M.%S")
     filename = os.path.join(output_folder, "PPO-" + timestamp)
     os.makedirs(filename + "/", exist_ok=True)
 
     with open(f"{filename}/metadata.txt", "w") as f:
-        f.write(f"Number of parallel envs: {N_ENVS}\nWaypoints: {WAYPOINTS}")
+        f.write(
+            f"Number of parallel envs: {N_ENVS}\nsteps: {total_steps}\ninitial: {initial_xyzs}\nWaypoints: {WAYPOINTS}"
+        )
 
     train_env = make_vec_env(
         FollowTrajectoryAviary,
@@ -204,7 +207,7 @@ def run(
         render=False,
     )
     model.learn(
-        total_timesteps=10e6,
+        total_timesteps=total_steps,
         callback=eval_callback,
         log_interval=1,
     )
