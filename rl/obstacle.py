@@ -50,5 +50,5 @@ class Obstacle:
             rgbaColor=[1, 0, 0, 1],  # red, fully opaque
             physicsClientId=env.getPyBulletClient(),
         )
-
+        # print(f"[SPAWN] Obstacle ID: {obstacle_id}")
         return obstacle_id

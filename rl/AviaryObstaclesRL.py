@@ -11,6 +11,10 @@ from stable_baselines3.common.callbacks import BaseCallback
 
 from obstacle import Obstacle
 
+# NOTE: we load in the obstacle classes directly to make this compatible with the bfs code
+from test_scenarios import DENSE_OBSTACLES
+from trajectory_planner.bfs import cell_to_world
+
 
 class BaseAviaryKnownObstacle(BaseRLAviary):
     """
@@ -48,7 +52,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         record=False,
         obstacles: List[Obstacle] = [],  # is a list of p.loadURDF objects
         bounds: np.array = np.array(  # we draw a square between the bottom and top corner
-            [
+            [  # can set an implicit max height here
                 [0, 0, 0],  # [0] MIN
                 [1, 1, 1],  # [1] MAX
             ]
@@ -69,6 +73,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         self.BOUNDS = bounds
         self.collision = False
         self.oob = False
+        self.obstacles = DENSE_OBSTACLES[1]
 
         super().__init__(
             drone_model=drone_model,
@@ -86,9 +91,45 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
 
         self.EPISODE_LEN_SEC = 30
         self.steps_per_episode = self.EPISODE_LEN_SEC / self.PYB_FREQ  # 240hz
-        self.OBSTACLE_IDS = [o.spawn_in_sim(self) for o in obstacles]
+        self.OBSTACLE_IDS = self._spawn_obstacles()
 
         # print(f"[DEBUG]: kf: {self.KF:.3e}, km: {self.KM:.3e}")
+
+    def _spawn_obstacles(self):
+        """This is designed to work with the obstacles class"""
+        obs_ids = []
+        for o in self.obstacles:
+            type = o.type
+            urdf = o.urdf
+            scale = o.scale
+
+            i, j = o.base_cell
+            w, h = o.size
+
+            # Compute the center of the obstacle (middle of occupied cells)
+            center_i = i + (w - 1) / 2
+            center_j = j + (h - 1) / 2
+
+            pos = cell_to_world(center_i, center_j)
+
+            obstacle_id = p.loadURDF(
+                urdf,
+                [pos[0], pos[1], 0.2],  # z=0.1
+                p.getQuaternionFromEuler([0, 0, 0]),
+                globalScaling=scale,
+                physicsClientId=self.CLIENT,
+            )
+
+            p.changeVisualShape(
+                objectUniqueId=obstacle_id,
+                linkIndex=-1,
+                rgbaColor=[1, 0, 0, 1],  # red, fully opaque
+                physicsClientId=self.CLIENT,
+            )
+            obs_ids.append(obstacle_id)
+            assert obstacle_id >= 0, f"Failed to load obstacle {urdf} at {pos}"
+
+        return obs_ids
 
     """ Training functions """
 
@@ -334,7 +375,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
 
         state = self._getDroneStateVector(0)
         pos = state[0:3]
-        text = f"Pos: ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f}), Target: {self.target_waypoint}"
+        text = f"Pos: ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f}), Target: {self.target_waypoint}, Obstacles: {len(self.OBSTACLE_IDS)}, Collision: {self.collision}"
 
         # Draw text at top-left
         cv2.putText(
@@ -353,17 +394,6 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
 
 if __name__ == "__main__":
     from test_scenarios import DENSE_OBSTACLES
-
-    additional_obstacles = [
-        Obstacle(type_="big", base_cell=(9, 9)),
-        Obstacle(type_="small", base_cell=(7, 4)),
-        Obstacle(type_="small", base_cell=(11, 10)),
-        Obstacle(type_="small", base_cell=(10, 15)),
-        Obstacle(type_="big", base_cell=(15, 15)),
-        Obstacle(type_="big", base_cell=(1, 15)),
-        Obstacle(type_="big", base_cell=(1, 3)),
-        Obstacle(type_="big", base_cell=(5, 3)),
-    ]
 
     WAYPOINTS = np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]])
     env = BaseAviaryKnownObstacle(

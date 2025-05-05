@@ -127,8 +127,8 @@ def run(
     local=True,
 ):
 
-    N_ENVS = 32
-    total_steps = 10e6
+    N_ENVS = 1
+    total_steps = 10e3
 
     timestamp = datetime.now().strftime("%m.%d.%Y_%H.%M.%S")
     filename = os.path.join(output_folder, "PPO-" + timestamp)
@@ -152,7 +152,7 @@ def run(
             act=DEFAULT_ACT,
             obstacles=DENSE_OBSTACLES[1],
         ),
-        n_envs=32,
+        n_envs=N_ENVS,
         seed=0,
         vec_env_cls=SubprocVecEnv,
     )
@@ -167,17 +167,18 @@ def run(
             act=DEFAULT_ACT,
             obstacles=DENSE_OBSTACLES[1],
             # user_debug_gui=False,
+            # gui=True,
         ),
         n_envs=1,
         seed=0,
-        vec_env_cls=SubprocVecEnv,  # instead of dummy vec env to suppress warnings
+        vec_env_cls=DummyVecEnv,  # instead of dummy vec env to suppress warnings
     )
 
     # Set up video recording
     eval_env = VecVideoRecorder(
         eval_env,
         video_folder=f"{filename}/videos",
-        record_video_trigger=lambda step: step % 1e4 == 0,  # record every N timesteps
+        record_video_trigger=lambda step: step % 1e2 == 0,  # record every N timesteps
         video_length=10000,
         name_prefix="ppo_eval",
     )
@@ -235,17 +236,20 @@ def run(
     # save rewards curve
     import matplotlib.pyplot as plt
 
-    data = np.load(filename + "/evaluations.npz")
-    timesteps = data["timesteps"]
-    results = data["results"]  # shape = (n_evals, n_eval_episodes)
-    mean_rewards = results.mean(axis=1)
+    try:
+        data = np.load(filename + "/evaluations.npz")
+        timesteps = data["timesteps"]
+        results = data["results"]  # shape = (n_evals, n_eval_episodes)
+        mean_rewards = results.mean(axis=1)
 
-    plt.plot(timesteps, mean_rewards)
-    plt.xlabel("Timesteps")
-    plt.ylabel("Mean Evaluation Reward")
-    plt.title("Evaluation Reward Over Time")
-    plt.grid(True)
-    plt.savefig(filename + "/eval_rewards.png")
+        plt.plot(timesteps, mean_rewards)
+        plt.xlabel("Timesteps")
+        plt.ylabel("Mean Evaluation Reward")
+        plt.title("Evaluation Reward Over Time")
+        plt.grid(True)
+        plt.savefig(filename + "/eval_rewards.png")
+    except Exception as e:
+        print(f"Error: {e}")
 
 
 if __name__ == "__main__":
