@@ -19,9 +19,10 @@ class FollowTrajectoryAviary(BaseRLAviary):
 
     TODO
         Set target reward depending on the waypoints such that each successful point yields a reward of 1
-    """
+        Add obstacles, collision checking and out of bounds settings
+        Add reward function for freeform training
 
-    ################################################################################
+    """
 
     def __init__(
         self,
@@ -73,32 +74,34 @@ class FollowTrajectoryAviary(BaseRLAviary):
         # print(f"[DEBUG]: kf: {self.KF:.3e}, km: {self.KM:.3e}")
         # check if it being parsed properly to avoid rounding errors
 
-    ################################################################################
+    """ Training functions """
 
     def reset(self, seed=None, options=None):
         """
         Goes on top of BaseAviary reset function, just add in zeroing the waypoint index
         """
         self.current_wp_idx = 0
+        self.collision = False
+        self.reached_altitude = False
+        self.wp_reward_scale = np.ones(len(self.waypoints))
+        self.target_waypoint = None
+
         # print(f"DEBUG [RESET]")
         # pos = self._getDroneStateVector(0)[0:3]
         # print(f"[DEBUG] Drone initial position: {pos}")
-        return super().reset(seed=seed, options=options)
 
-    ################################################################################
+        return super().reset(seed=seed, options=options)
 
     def step(self, action):
         obs, reward, terminated, truncated, info = super().step(action)
         state = self._getDroneStateVector(0)
         pos = state[0:3]
         self._update_target_waypoint(pos)
-        if terminated:
-            print(
-                f"[DEBUG] Terminated at step 1: z = {pos[2]}, vel = {state[10:13]}, rpy = {state[7:10]}"
-            )
+        # if terminated:
+        #     print(
+        #         f"[DEBUG] Terminated at step 1: z = {pos[2]}, vel = {state[10:13]}, rpy = {state[7:10]}"
+        #     )
         return obs, reward, terminated, truncated, info
-
-    ################################################################################
 
     def _update_target_waypoint(self, pos):
         target = self.waypoints[self.current_wp_idx]
@@ -107,8 +110,6 @@ class FollowTrajectoryAviary(BaseRLAviary):
             #     f"DEBUG [update_wp]: updating waypoint: {self.current_wp_idx}, total wps: {len(self.waypoints)}"
             # )
             self.current_wp_idx = min(self.current_wp_idx + 1, len(self.waypoints) - 1)
-
-    ################################################################################
 
     def _computeReward(self):
         """Computes the current reward value.
@@ -154,17 +155,6 @@ class FollowTrajectoryAviary(BaseRLAviary):
         if np.linalg.norm(state[0:3] - target) < self.wp_threshold:
             ret += 1.0 * max(0.0, 1.0 - time_penalty)
 
-        # scale a penalty with the number of timesteps to encourage moving
-        # ret -= 0.001 * self.step_counter # NOTE, maybe uncomment this
-
-        # we want to incentivize the drone to take off
-        # if not self.reached_altitude:
-        #     # more incentivizing
-        #     if state[2] >= 0.99:
-        #         self.reached_altitude = True
-        #     else:
-        #         ret -= 0.5
-
         # encourage having velocity
         if np.linalg.norm(state[10:13]) < 0.1:
             ret -= 0.01
@@ -182,8 +172,6 @@ class FollowTrajectoryAviary(BaseRLAviary):
         return ret
         # return np.clip(ret, -10, 10)
 
-    ################################################################################
-
     def _computeTerminated(self):
         """Computes the current done value.
 
@@ -200,7 +188,16 @@ class FollowTrajectoryAviary(BaseRLAviary):
             # print(f"DEBUG [compute_terminated]: episode done")
         return False
 
-    ################################################################################
+    def _computeInfo(self):
+        state = self._getDroneStateVector(0)
+        return {
+            "crashed": state[2] < 0.05 or abs(state[6]) > 0.5 or abs(state[7]) > 0.5,
+            "final_waypoint_reached": (
+                self.current_wp_idx == len(self.waypoints) - 1
+                and np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold
+            ),
+        }
+
     def _computeTruncated(self):
         """Computes the current truncated value.
 
@@ -228,18 +225,19 @@ class FollowTrajectoryAviary(BaseRLAviary):
         else:
             return False
 
-    ################################################################################
-    def _computeInfo(self):
-        state = self._getDroneStateVector(0)
-        return {
-            "crashed": state[2] < 0.05 or abs(state[6]) > 0.5 or abs(state[7]) > 0.5,
-            "final_waypoint_reached": (
-                self.current_wp_idx == len(self.waypoints) - 1
-                and np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold
-            ),
-        }
+    """ Physical env functions"""
 
-    ################################################################################
+    def _isCollision(self):
+        """
+        Detect if the drone is colliding with an object
+        """
+        pass
+
+    def _placeObstacles(self, obstacles):
+        """
+        Spawn in obstacles for training
+        """
+        pass
 
     def render(self, mode="rgb_array"):
         """
