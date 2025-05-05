@@ -5,6 +5,7 @@ import cv2
 
 from gym_pybullet_drones.envs.BaseRLAviary import BaseRLAviary
 from gym_pybullet_drones.utils.enums import DroneModel, Physics, ActionType, ObservationType
+from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
 
 # for sb3 callback
 from stable_baselines3.common.callbacks import BaseCallback
@@ -50,6 +51,11 @@ class FollowTrajectoryAviary(BaseRLAviary):
         self.render_mode = "rgb_array"
         self.wp_reward_scale = np.ones(len(waypoints))
 
+        #PID controller, PID rpms
+        self.pid_ctrl = DSLPIDControl(drone_model=drone_model)
+        self.rpms_pid = np.zeros((1, 4))  # Store latest reference RPMs
+        self.action = None
+
         super().__init__(
             drone_model=drone_model,
             num_drones=1,
@@ -88,9 +94,28 @@ class FollowTrajectoryAviary(BaseRLAviary):
     ################################################################################
 
     def step(self, action):
+
+        # Adding PID as reference, generate PID RPMs
+        # Use the same format as computeControlFromState expects
+        self.action = action
+        prev_state = self._getDroneStateVector(0)
+        target_pos = self.waypoints[self.current_wp_idx]
+        target_rpy = np.zeros(3)  # Level flight
+
+        # PID reference RPMs (for drone 0)
+        self.rpms_pid[0], _, _ = self.pid_ctrl.computeControlFromState(
+            control_timestep=1/self.CTRL_FREQ,
+            state=prev_state,
+            target_pos=target_pos,
+            target_rpy=target_rpy
+        )
+
+
         obs, reward, terminated, truncated, info = super().step(action)
         state = self._getDroneStateVector(0)
         pos = state[0:3]
+
+
         self._update_target_waypoint(pos)
         if terminated:
             print(
@@ -137,6 +162,7 @@ class FollowTrajectoryAviary(BaseRLAviary):
 
         state = self._getDroneStateVector(0)
         target = self.waypoints[self.current_wp_idx]
+
         previous_wp = self.waypoints[max(0, self.current_wp_idx - 1)]
 
         # print(f"DEBUG [COMPUTE_REWARD]: position: {state[0:3]}, target: {target}")
@@ -144,6 +170,16 @@ class FollowTrajectoryAviary(BaseRLAviary):
         # base reward computed from distance to the target waypoint. Don't allow negative returns
         dist = np.linalg.norm(target - state[0:3])
         ret = 1.0 / (1.0 + dist**2)  # smoother reward
+
+        #Update based on PID rpm reference
+        if self.action.ndim == 2:
+            action_rpm = self.action[0]  # (1, 4) → (4,)
+        else:
+            action_rpm = self.action      # already (4,)
+        
+        rpm_error = np.linalg.norm(action_rpm - self.rpms_pid[0])
+        ret -= 0.001 * rpm_error
+        ### ends here
 
         # add reward if it moves toward the next waypoint
         progress = np.linalg.norm(previous_wp - state[0:3]) - dist
