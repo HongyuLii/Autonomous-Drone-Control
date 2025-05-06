@@ -105,7 +105,7 @@ def run(
     local=True,
 ):
 
-    N_ENVS = 32
+    N_ENVS = 1
     total_steps = 10e6
 
     timestamp = datetime.now().strftime("%m.%d.%Y_%H.%M.%S")
@@ -126,7 +126,7 @@ def run(
             act=DEFAULT_ACT,
             # user_debug_gui=False,
         ),
-        n_envs=32,
+        n_envs=N_ENVS,
         seed=0,
         vec_env_cls=SubprocVecEnv,
     )
