@@ -32,7 +32,7 @@ from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
 from gym_pybullet_drones.utils.Logger import Logger
 from gym_pybullet_drones.utils.utils import sync, str2bool
 from trajectory_planner.bfs import generate_trajectory
-from trajectory_planner.bfs import cell_to_world
+from trajectory_planner.bfs import cell_to_world, world_to_cell
 from trajectory_planner.obstacle import Obstacle
 
 from Control.mpc_control import MPControl
@@ -82,17 +82,22 @@ def run(
     end_pos = np.array([4.0, 4.0, H])  # move 6 meters along x
 
     additional_obstacles = [
-        # Obstacle(type_="small", base_cell=(9,9)),
-        # Obstacle(type_="small", base_cell=(7,4)),
-        # Obstacle(type_="small", base_cell=(10,10)),
-        # Obstacle(type_="big", base_cell=(15,15))
+        Obstacle(type_="small", base_cell=(9,9)),
+        Obstacle(type_="small", base_cell=(7,4)),
+        Obstacle(type_="small", base_cell=(10,10)),
+        Obstacle(type_="big", base_cell=(15,15))
     ]
     # additional_obstacles = None
 
     # Linearly interpolate between start and end
     TARGET_POS = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=additional_obstacles)
+    # Extend trajectory by 1 second at control frequency
+    num_extra_steps = control_freq_hz * 1  # 1 second worth of steps
+    last_pos = TARGET_POS[-1]
+    extra = np.tile(last_pos, (num_extra_steps, 1))
+    TARGET_POS = np.vstack([TARGET_POS, extra])
 
-    wp_counters = np.array([0 for _ in range(num_drones)])  # All drones start at wp 0
+    target_cell = world_to_cell(TARGET_POS[-1])
 
     #### Create the environment ################################
     env = CtrlAviary(drone_model=drone,
@@ -138,7 +143,7 @@ def run(
     total_error = 0.0  # Sum of all errors
     input("🛫 Press Enter to start the simulation...")
     START = time.time()
-    for i in range(0, int(duration_sec*env.CTRL_FREQ)):
+    for i in range(0, int((duration_sec+1)*env.CTRL_FREQ)):
 
         #### Step the simulation ###################################
         obs, reward, terminated, truncated, info = env.step(action)
@@ -147,6 +152,20 @@ def run(
         actual_pos = obs[0][0:3]  # X, Y, Z
         actual_vel = obs[0][10:13]
 
+        current_cell = world_to_cell(actual_pos)
+        if current_cell == target_cell:
+            print(f"✅ Reached final target cell {target_cell} at timestep {i}")
+            # Just hold the final target position from now on
+            target_pos = np.hstack([TARGET_POS[-1, 0:2], INIT_XYZS[0,2]])
+            break
+        else:
+            target_pos = np.hstack([TARGET_POS[i, 0:2], INIT_XYZS[0,2]])
+
+        # Fail if out of 4x4 grid bounds
+        if not (0.0 <= actual_pos[0] <= 5.0 and 0.0 <= actual_pos[1] <= 5.0):
+            print(f"❌ Drone went out of bounds at timestep {i}: position {actual_pos}")
+            break
+            
         # If height is very low (near ground) AND velocity is very low (stopped), capturing crashing!!!!!
         if actual_pos[2] < 0.07 and np.linalg.norm(actual_vel) < 0.2:
             print(f"🚨 Real crash detected at timestep {i}")
@@ -160,8 +179,8 @@ def run(
 
 
         ### MPC planning
-        if i + 41 <= len(TARGET_POS):
-            ref_window = TARGET_POS[i:i+41]
+        if i + 21 <= len(TARGET_POS):
+            ref_window = TARGET_POS[i:i+21]
         else:
             ref_window = TARGET_POS[i:].tolist()
             last_pos = TARGET_POS[-1]
@@ -203,21 +222,16 @@ def run(
         
         # action[0, :] = acc_to_rpm(ax, ay, az)
 
-        ### option 2, tweak the target position and still use PID
-        lookahead = 40
+        ### option 2, tweak the target position and still use PID, Simple kinematic update
+        lookahead = 20
         dt = env.CTRL_TIMESTEP
-        total_dt = lookahead * dt
+        predicted_pos = actual_pos + actual_vel * dt * lookahead + 0.5 * np.array([ax, ay, az]) * (dt * lookahead)**2
 
-        predicted_pos = actual_pos + actual_vel * total_dt + 0.5 * u * total_dt**2
-
-        # Simple kinematic update
-        next_vel = actual_vel + np.array([ax, ay, az]) * dt
-        next_pos = actual_pos + next_vel * dt
         print("1111")
-        print(ax, ay, az)
-        print(next_pos)
+        print(actual_pos)
+        print(predicted_pos)
         print(target_pos)
-        target_pos = next_pos  # Now it's from MPC prediction
+        target_pos = predicted_pos  # Now it's from MPC prediction
 
 
         #### Compute control for the current way point #############
@@ -249,7 +263,7 @@ def run(
         if gui:
             sync(i, START, env.CTRL_TIMESTEP)
 
-    avg_error = total_error / len(errors)
+    avg_error = total_error / min(len(errors), int((duration_sec)*env.CTRL_FREQ))
     max_error = max(errors)
     print(f"\nTracking Error Summary:")
     print(f"Average error: {avg_error:.3f} meters")
@@ -261,11 +275,11 @@ def run(
 
     #### Save the simulation results ###########################
     logger.save()
-    logger.save_as_csv("pid") # Optional CSV save
+    #logger.save_as_csv("pid") # Optional CSV save
 
     #### Plot the simulation results ###########################
-    if plot:
-        logger.plot()
+    # if plot:
+    #     logger.plot()
 
 if __name__ == "__main__":
     #### Define and parse (optional) arguments for the script ##
