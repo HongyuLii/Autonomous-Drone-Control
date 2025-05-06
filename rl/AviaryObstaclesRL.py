@@ -148,14 +148,16 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         self.wp_reward_scale = np.ones(len(self.waypoints))
         self.target_waypoint = None
 
+        obs = super().reset(seed=seed, options=options)
+
         if self.load_obs:
             self.OBSTACLE_IDS = self._spawn_obstacles()
+
+        return obs
 
         # print(f"DEBUG [RESET]")
         # pos = self._getDroneStateVector(0)[0:3]
         # print(f"[DEBUG] Drone initial position: {pos}")
-
-        return super().reset(seed=seed, options=options)
 
     def step(self, action):
         obs, reward, terminated, truncated, info = super().step(action)
