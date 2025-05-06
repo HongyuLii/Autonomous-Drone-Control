@@ -159,7 +159,7 @@ def run(
         ),
         n_envs=1,
         seed=0,
-        vec_env_cls=DummyVecEnv,  # instead of dummy vec env to suppress warnings
+        vec_env_cls=DummyVecEnv,
     )
 
     # Set up video recording

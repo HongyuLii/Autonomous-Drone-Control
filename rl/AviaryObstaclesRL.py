@@ -303,6 +303,8 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         if mode != "rgb_array":
             return super().render(mode=mode)  # fallback to BaseAviary render
 
+        # print(f"[DEBUG] render() client: {self.CLIENT}, obstacles: {self.OBSTACLE_IDS}")
+
         """ Third person camera following the drone """
         cam_distance = 1
         cam_height = 0.5
@@ -336,7 +338,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
             height=480,
             viewMatrix=view_matrix_follow,
             projectionMatrix=proj_matrix,
-            renderer=p.ER_BULLET_HARDWARE_OPENGL,
+            renderer=p.ER_TINY_RENDERER,
             physicsClientId=self.CLIENT,
         )
 
@@ -364,7 +366,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
             height=480,
             viewMatrix=view_matrix_bird,
             projectionMatrix=proj_matrix,
-            renderer=p.ER_BULLET_HARDWARE_OPENGL,
+            renderer=p.ER_TINY_RENDERER,
             physicsClientId=self.CLIENT,
         )
 
