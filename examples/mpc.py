@@ -69,7 +69,7 @@ def run(
         colab=DEFAULT_COLAB
         ):
     #### Initialize the simulation #############################
-    H = 0.2  # Set desired flight altitude
+    H = 0.15  # Set desired flight altitude
     INIT_XYZS = np.array([[0.0, 0.0, H]])  # Start all drones at (0, 0, 0.5)
     INIT_RPYS = np.array([[0, 0, 0]])  # No initial rotation
 
@@ -85,7 +85,7 @@ def run(
         Obstacle(type_="small", base_cell=(9,9)),
         Obstacle(type_="small", base_cell=(7,4)),
         Obstacle(type_="small", base_cell=(10,10)),
-        Obstacle(type_="big", base_cell=(15,15))
+        # Obstacle(type_="big", base_cell=(15,15))
     ]
     # additional_obstacles = None
 
@@ -180,30 +180,29 @@ def run(
 
         ### MPC planning
         if i + 21 <= len(TARGET_POS):
-            ref_window = TARGET_POS[i:i+21]
+            ref_window = TARGET_POS[i:i+21, 0:2]  # Only x, y
         else:
-            ref_window = TARGET_POS[i:].tolist()
-            last_pos = TARGET_POS[-1]
+            ref_window = TARGET_POS[i:, 0:2].tolist()
+            last_pos = TARGET_POS[-1][0:2]
             while len(ref_window) < 21:
                 ref_window.append(last_pos)
-        mpc = setup_mpc(model, ref_window)
-        # Create current state dict
-        x0_template = model._x(0)
 
+        mpc = setup_mpc(model, ref_window)
+
+        # Create current state dict for 2D model
+        x0_template = model._x(0)
         x0_template['x'] = actual_pos[0]
         x0_template['y'] = actual_pos[1]
-        x0_template['z'] = actual_pos[2]
         x0_template['vx'] = actual_vel[0]
         x0_template['vy'] = actual_vel[1]
-        x0_template['vz'] = actual_vel[2]
 
         mpc.x0 = x0_template
         mpc.set_initial_guess()
 
-
         # Run MPC
         u = mpc.make_step(x0_template)
-        ax, ay, az = u.flatten()
+        ax, ay = u.flatten()
+
 
 
         # ## option 1, converting acceleration to RPMs
@@ -225,13 +224,25 @@ def run(
         ### option 2, tweak the target position and still use PID, Simple kinematic update
         lookahead = 20
         dt = env.CTRL_TIMESTEP
-        predicted_pos = actual_pos + actual_vel * dt * lookahead + 0.5 * np.array([ax, ay, az]) * (dt * lookahead)**2
+        actual_pos_2d = actual_pos[:2]   # Only x, y
+        actual_vel_2d = actual_vel[:2]   # Only vx, vy
+
+        predicted_pos = (
+            actual_pos_2d
+            + actual_vel_2d * dt * lookahead
+            + 0.5 * np.array([ax, ay]) * (dt * lookahead) ** 2
+        )
+
+        # Convert back to 3D by locking z
+        target_pos = np.array([predicted_pos[0], predicted_pos[1], INIT_XYZS[0, 2]])
 
         print("1111")
         print(actual_pos)
         print(predicted_pos)
         print(target_pos)
-        target_pos = predicted_pos  # Now it's from MPC prediction
+        # Convert back to 3D by locking z
+        target_pos = np.array([predicted_pos[0], predicted_pos[1], INIT_XYZS[0, 2]])
+        #target_pos = predicted_pos  # Now it's from MPC prediction
 
 
         #### Compute control for the current way point #############
