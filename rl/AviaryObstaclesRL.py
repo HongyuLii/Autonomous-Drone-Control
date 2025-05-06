@@ -51,6 +51,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         gui=False,
         record=False,
         obstacles: List[Obstacle] = [],  # is a list of p.loadURDF objects
+        load_obs=False,
         bounds: np.array = np.array(  # we draw a square between the bottom and top corner
             [  # can set an implicit max height here
                 [0, 0, 0],  # [0] MIN
@@ -73,6 +74,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         self.BOUNDS = bounds
         self.collision = False
         self.oob = False
+        self.load_obs = load_obs
         self.obstacles = DENSE_OBSTACLES[1]
 
         super().__init__(
@@ -91,7 +93,9 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
 
         self.EPISODE_LEN_SEC = 30
         self.steps_per_episode = self.EPISODE_LEN_SEC / self.PYB_FREQ  # 240hz
-        self.OBSTACLE_IDS = self._spawn_obstacles()
+
+        if load_obs:
+            self.OBSTACLE_IDS = self._spawn_obstacles()
 
         # print(f"[DEBUG]: kf: {self.KF:.3e}, km: {self.KM:.3e}")
 
@@ -144,6 +148,9 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         self.wp_reward_scale = np.ones(len(self.waypoints))
         self.target_waypoint = None
 
+        if self.load_obs:
+            self.OBSTACLE_IDS = self._spawn_obstacles()
+
         # print(f"DEBUG [RESET]")
         # pos = self._getDroneStateVector(0)[0:3]
         # print(f"[DEBUG] Drone initial position: {pos}")
@@ -164,10 +171,9 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
     def _update_target_waypoint(self, pos):
         target = self.waypoints[self.current_wp_idx]
         if np.linalg.norm(pos - target) < self.wp_threshold:
-            # print(
-            #     f"DEBUG [update_wp]: updating waypoint: {self.current_wp_idx}, total wps: {len(self.waypoints)}"
-            # )
             self.current_wp_idx = min(self.current_wp_idx + 1, len(self.waypoints) - 1)
+
+        self.target_waypoint = self.waypoints[self.current_wp_idx]
 
     def _computeReward(self):
         """Computes the current reward value.
@@ -194,22 +200,18 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
 
         state = self._getDroneStateVector(0)
         target = self.waypoints[self.current_wp_idx]
-        previous_wp = self.waypoints[max(0, self.current_wp_idx - 1)]
-        time_penalty = self.step_counter / self.steps_per_episode
+        pos = state[0:3]
 
-        # Proximity to final target
-        dist = np.linalg.norm(target - state[0:3])
-        ret = 1.0 / (1.0 + dist**2)  # TODO maybe add time penalty
+        ret = 1.0 / (1.0 + np.linalg.norm(target - pos) ** 2)
 
-        # Out of bounds detection
-        if self.oob:
-            ret -= 0.5
-
-        # Collision detection
-        if self.collision:
-            ret -= 0.5
-
-        # TODO might want to give small positive when nearing the target waypoint
+        if self.obs == ObservationType.KIN:
+            quat = self._getDroneStateVector(0)[3:7]
+            forward = np.array(p.getMatrixFromQuaternion(quat)).reshape(3, 3)[:, 0]
+            to_target = target - pos
+            alignment = np.dot(forward, to_target) / (
+                np.linalg.norm(forward) * np.linalg.norm(to_target) + 1e-8
+            )
+            ret += 0.2 * np.clip(alignment, 0.0, 1.0)
 
         # print(f"DEBUG [COMPUTE_REWARD]: position: {state[0:3]}, target: {target}")
 
@@ -240,8 +242,8 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
                 self.current_wp_idx == len(self.waypoints) - 1
                 and np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold
             ),
-            "out_of_bounds": np.any((state[0:3] < self.BOUNDS[0]) | (state[0:3] > self.BOUNDS[1])),
-            "collision": self.collision,
+            # "out_of_bounds": np.any((state[0:3] < self.BOUNDS[0]) | (state[0:3] > self.BOUNDS[1])),
+            # "collision": self.collision,
         }
 
     def _computeTruncated(self):
@@ -261,9 +263,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
             self.oob = True
             return True
 
-        self.collision = False
-        if self._isCollision():
-            self.collision = True
+        if abs(state[7]) > 0.4 or abs(state[8]) > 0.4:  # Truncate when the drone is too tilted
             return True
 
         # truncate if we reach the final waypoint
@@ -401,7 +401,7 @@ if __name__ == "__main__":
         obs=ObservationType.KIN,
         act=ActionType.ONE_D_RPM,
         gui=False,
-        obstacles=DENSE_OBSTACLES[1],
+        obstacles=True,
         # render_mode="rgb_array",
     )
     frame = env.render()

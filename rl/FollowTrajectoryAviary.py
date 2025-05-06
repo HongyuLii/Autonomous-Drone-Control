@@ -1,7 +1,7 @@
 import numpy as np
 import pybullet as p
 import cv2
-
+from typing import List
 
 from gym_pybullet_drones.envs.BaseRLAviary import BaseRLAviary
 from gym_pybullet_drones.utils.enums import DroneModel, Physics, ActionType, ObservationType
@@ -9,13 +9,26 @@ from gym_pybullet_drones.utils.enums import DroneModel, Physics, ActionType, Obs
 # for sb3 callback
 from stable_baselines3.common.callbacks import BaseCallback
 
+from obstacle import Obstacle
 
-class FollowTrajectoryAviary(BaseRLAviary):
+# NOTE: we load in the obstacle classes directly to make this compatible with the bfs code
+from test_scenarios import DENSE_OBSTACLES
+from trajectory_planner.bfs import cell_to_world
+
+
+class BaseAviaryKnownObstacle(BaseRLAviary):
     """
     Single agent RL problem: learn to fly a trajectory of interpolated 3d coordinates.
 
     The env computes reward based on how far along the trajectory the drone is.
     We want to avoid having the model learn to just hang around the beginning of the environment and collect +1 rewards.
+
+    NOTE
+        We precompute the collision coordinates for the drone in the base class based off of the mesh.
+        Time permitting we will add vision based collision avoidance to the drones in further environments.
+
+        We also add consideration for proximity to the obstacles.
+        The policy trained with this preferential information can be used to help train an end to end policy
 
     TODO
         Set target reward depending on the waypoints such that each successful point yields a reward of 1
@@ -37,9 +50,18 @@ class FollowTrajectoryAviary(BaseRLAviary):
         ctrl_freq: int = 30,
         gui=False,
         record=False,
+        obstacles: List[Obstacle] = [],  # is a list of p.loadURDF objects
+        load_obs=False,
+        bounds: np.array = np.array(  # we draw a square between the bottom and top corner
+            [  # can set an implicit max height here
+                [0, 0, 0],  # [0] MIN
+                [1, 1, 1],  # [1] MAX
+            ]
+        ),
         obs: ObservationType = ObservationType.KIN,
         act: ActionType = ActionType.RPM,
     ):
+        self.obs = obs
 
         # Trajectory following waypoints
         self.waypoints = waypoints
@@ -50,6 +72,11 @@ class FollowTrajectoryAviary(BaseRLAviary):
         self.reached_altitude = False
         self.render_mode = "rgb_array"
         self.wp_reward_scale = np.ones(len(waypoints))
+        self.BOUNDS = bounds
+        self.collision = False
+        self.oob = False
+        self.load_obs = load_obs
+        self.obstacles = obstacles
 
         super().__init__(
             drone_model=drone_model,
@@ -65,14 +92,51 @@ class FollowTrajectoryAviary(BaseRLAviary):
             act=act,
         )
 
-        # self.TARGET_POS = np.array([0, 0, 1])
         self.EPISODE_LEN_SEC = 30
+        self.steps_per_episode = self.EPISODE_LEN_SEC / self.PYB_FREQ  # 240hz
 
-        # time / physics frequency
-        self.steps_per_episode = self.EPISODE_LEN_SEC / self.PYB_FREQ
+        if self.load_obs:
+            self.OBSTACLE_IDS = self._spawn_obstacles()
+        else:
+            self.OBSTACLE_IDS = []
 
         # print(f"[DEBUG]: kf: {self.KF:.3e}, km: {self.KM:.3e}")
-        # check if it being parsed properly to avoid rounding errors
+
+    def _spawn_obstacles(self):
+        """This is designed to work with the obstacles class"""
+        obs_ids = []
+        for o in self.obstacles:
+            type = o.type
+            urdf = o.urdf
+            scale = o.scale
+
+            i, j = o.base_cell
+            w, h = o.size
+
+            # Compute the center of the obstacle (middle of occupied cells)
+            center_i = i + (w - 1) / 2
+            center_j = j + (h - 1) / 2
+
+            pos = cell_to_world(center_i, center_j)
+
+            obstacle_id = p.loadURDF(
+                urdf,
+                [pos[0], pos[1], 0.2],  # z=0.1
+                p.getQuaternionFromEuler([0, 0, 0]),
+                globalScaling=scale,
+                physicsClientId=self.CLIENT,
+            )
+
+            p.changeVisualShape(
+                objectUniqueId=obstacle_id,
+                linkIndex=-1,
+                rgbaColor=[1, 0, 0, 1],  # red, fully opaque
+                physicsClientId=self.CLIENT,
+            )
+            obs_ids.append(obstacle_id)
+            assert obstacle_id >= 0, f"Failed to load obstacle {urdf} at {pos}"
+
+        return obs_ids
 
     """ Training functions """
 
@@ -82,13 +146,15 @@ class FollowTrajectoryAviary(BaseRLAviary):
         """
         self.current_wp_idx = 0
         self.collision = False
+        self.oob = False
         self.reached_altitude = False
         self.wp_reward_scale = np.ones(len(self.waypoints))
         self.target_waypoint = None
 
-        # print(f"DEBUG [RESET]")
-        # pos = self._getDroneStateVector(0)[0:3]
-        # print(f"[DEBUG] Drone initial position: {pos}")
+        if self.load_obs:
+            self.OBSTACLE_IDS = self._spawn_obstacles()
+        else:
+            self.OBSTACLE_IDS = []
 
         return super().reset(seed=seed, options=options)
 
@@ -97,19 +163,15 @@ class FollowTrajectoryAviary(BaseRLAviary):
         state = self._getDroneStateVector(0)
         pos = state[0:3]
         self._update_target_waypoint(pos)
-        # if terminated:
-        #     print(
-        #         f"[DEBUG] Terminated at step 1: z = {pos[2]}, vel = {state[10:13]}, rpy = {state[7:10]}"
-        #     )
+
         return obs, reward, terminated, truncated, info
 
     def _update_target_waypoint(self, pos):
         target = self.waypoints[self.current_wp_idx]
         if np.linalg.norm(pos - target) < self.wp_threshold:
-            # print(
-            #     f"DEBUG [update_wp]: updating waypoint: {self.current_wp_idx}, total wps: {len(self.waypoints)}"
-            # )
             self.current_wp_idx = min(self.current_wp_idx + 1, len(self.waypoints) - 1)
+
+        self.target_waypoint = self.waypoints[self.current_wp_idx]
 
     def _computeReward(self):
         """Computes the current reward value.
@@ -134,43 +196,24 @@ class FollowTrajectoryAviary(BaseRLAviary):
 
         """
 
-        # TODO: extra_loss = NORM(RPM from PID RPM from RL)
-
         state = self._getDroneStateVector(0)
         target = self.waypoints[self.current_wp_idx]
-        previous_wp = self.waypoints[max(0, self.current_wp_idx - 1)]
+        pos = state[0:3]
+
+        ret = 1.0 / (1.0 + np.linalg.norm(target - pos) ** 2)
+
+        if self.obs == ObservationType.KIN:
+            quat = self._getDroneStateVector(0)[3:7]
+            forward = np.array(p.getMatrixFromQuaternion(quat)).reshape(3, 3)[:, 0]
+            to_target = target - pos
+            alignment = np.dot(forward, to_target) / (
+                np.linalg.norm(forward) * np.linalg.norm(to_target) + 1e-8
+            )
+            ret += 0.2 * np.clip(alignment, 0.0, 1.0)
 
         # print(f"DEBUG [COMPUTE_REWARD]: position: {state[0:3]}, target: {target}")
 
-        # base reward computed from distance to the target waypoint. Don't allow negative returns
-        dist = np.linalg.norm(target - state[0:3])
-        ret = 1.0 / (1.0 + dist**2)  # smoother reward
-
-        # add reward if it moves toward the next waypoint
-        progress = np.linalg.norm(previous_wp - state[0:3]) - dist
-        ret += np.clip(progress, 0, 0.5)
-
-        # add bonus for reaching waypoint, discount the reward for reaching it later
-        time_penalty = self.step_counter / self.steps_per_episode
-        if np.linalg.norm(state[0:3] - target) < self.wp_threshold:
-            ret += 1.0 * max(0.0, 1.0 - time_penalty)
-
-        # encourage having velocity
-        if np.linalg.norm(state[10:13]) < 0.1:
-            ret -= 0.01
-
-        # # add proximity term
-        proximity = np.linalg.norm(state[0:3] - self.waypoints[-1])
-        prox_scale = 1 / (1 + proximity)  # for no div by 0
-        ret += prox_scale
-
-        # if we are at the final waypoint we want to give more reward
-        if self.current_wp_idx == len(self.waypoints) - 1:
-            if proximity < self.wp_threshold:
-                ret += 2.0 * max(0.0, 1.0 - time_penalty)
-
-        return ret
-        # return np.clip(ret, -10, 10)
+        return np.clip(ret, -10, 10)
 
     def _computeTerminated(self):
         """Computes the current done value.
@@ -190,12 +233,15 @@ class FollowTrajectoryAviary(BaseRLAviary):
 
     def _computeInfo(self):
         state = self._getDroneStateVector(0)
+
         return {
             "crashed": state[2] < 0.05 or abs(state[6]) > 0.5 or abs(state[7]) > 0.5,
             "final_waypoint_reached": (
                 self.current_wp_idx == len(self.waypoints) - 1
                 and np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold
             ),
+            # "out_of_bounds": np.any((state[0:3] < self.BOUNDS[0]) | (state[0:3] > self.BOUNDS[1])),
+            # "collision": self.collision,
         }
 
     def _computeTruncated(self):
@@ -209,16 +255,18 @@ class FollowTrajectoryAviary(BaseRLAviary):
             Whether the current episode timed out.
 
         """
-        states = np.array([self._getDroneStateVector(i) for i in range(self.NUM_DRONES)])
-        for i in range(self.NUM_DRONES):
-            if (
-                abs(states[i][0]) > 15.0
-                or abs(states[i][1]) > 15.0
-                or states[i][2] > 15.0  # Truncate when a drones is too far away
-                or abs(states[i][7]) > 1.0
-                or abs(states[i][8]) > 1.0  # Truncate when a drone is too tilted
-            ):
-                return True
+        state = self._getDroneStateVector(0)
+        pos = state[0:3]  # 0,1,2
+        if np.any((pos < self.BOUNDS[0]) | (pos > self.BOUNDS[1])):
+            self.oob = True
+            return True
+
+        if abs(state[7]) > 0.4 or abs(state[8]) > 0.4:  # Truncate when the drone is too tilted
+            return True
+
+        # truncate if we reach the final waypoint
+        if np.linalg.norm(pos - self.waypoints[-1]) < self.wp_threshold:
+            return True
 
         if self.step_counter / self.PYB_FREQ > self.EPISODE_LEN_SEC:
             return True
@@ -231,13 +279,20 @@ class FollowTrajectoryAviary(BaseRLAviary):
         """
         Detect if the drone is colliding with an object
         """
-        pass
-
-    def _placeObstacles(self, obstacles):
-        """
-        Spawn in obstacles for training
-        """
-        pass
+        for drone_id in self.DRONE_IDS:
+            for obs_id in self.OBSTACLE_IDS:
+                if (
+                    len(
+                        p.getContactPoints(
+                            bodyA=drone_id,
+                            bodyB=obs_id,
+                            physicsClientId=self.CLIENT,
+                        )
+                    )
+                    > 0
+                ):
+                    return True
+        return False
 
     def render(self, mode="rgb_array"):
         """
@@ -246,15 +301,24 @@ class FollowTrajectoryAviary(BaseRLAviary):
         if mode != "rgb_array":
             return super().render(mode=mode)  # fallback to BaseAviary render
 
-        target_pos = self.pos[0]  # 0th drone from baseAviary env
+        """ Third person camera following the drone """
+        cam_distance = 1
+        cam_height = 0.5
 
-        view_matrix = p.computeViewMatrixFromYawPitchRoll(
-            cameraTargetPosition=target_pos.tolist(),  # Look at drone
-            distance=3.0,  # Distance from target
-            yaw=45,  # Horizontal angle (deg)
-            pitch=-30,  # Vertical angle (deg)
-            roll=0,  # Camera roll
-            upAxisIndex=2,  # Z-up
+        state = self._getDroneStateVector(0)
+        pos = state[0:3]  # x, y, z
+        yaw = state[9]
+
+        offset_x = -cam_distance * np.cos(yaw)
+        offset_y = -cam_distance * np.sin(yaw)
+        offset_z = cam_height
+
+        cam_pos = pos + np.array([offset_x, offset_y, offset_z])
+
+        view_matrix_follow = p.computeViewMatrix(
+            cameraEyePosition=cam_pos.tolist(),  # Look at drone
+            cameraTargetPosition=pos.tolist(),
+            cameraUpVector=[0, 0, 1],
             physicsClientId=self.CLIENT,
         )
 
@@ -268,29 +332,79 @@ class FollowTrajectoryAviary(BaseRLAviary):
         (_, _, px, _, _) = p.getCameraImage(
             width=640,
             height=480,
-            viewMatrix=view_matrix,
+            viewMatrix=view_matrix_follow,
             projectionMatrix=proj_matrix,
             renderer=p.ER_BULLET_HARDWARE_OPENGL,
             physicsClientId=self.CLIENT,
         )
 
-        frame = np.array(px, dtype=np.uint8)[..., :3]
-        frame = np.ascontiguousarray(frame)
+        frame_follow = np.array(px, dtype=np.uint8)[..., :3]
+        frame_follow = np.ascontiguousarray(frame_follow)
+
+        """Birds eye view camera"""
+        # Center above midpoint of trajectory
+        start_wp = self.waypoints[0]
+        final_wp = self.waypoints[-1]
+        mid_point = (start_wp + final_wp) / 2
+
+        view_matrix_bird = p.computeViewMatrixFromYawPitchRoll(
+            cameraTargetPosition=mid_point.tolist(),
+            distance=4.0,
+            yaw=0,
+            pitch=-89.9,
+            roll=0,
+            upAxisIndex=2,
+            physicsClientId=self.CLIENT,
+        )
+
+        _, _, px_bird, _, _ = p.getCameraImage(
+            width=640,
+            height=480,
+            viewMatrix=view_matrix_bird,
+            projectionMatrix=proj_matrix,
+            renderer=p.ER_BULLET_HARDWARE_OPENGL,
+            physicsClientId=self.CLIENT,
+        )
+
+        frame_bird = np.array(px_bird, dtype=np.uint8)[..., :3]
+        frame_bird = np.ascontiguousarray(frame_bird)
+
+        combined = np.concatenate((frame_bird, frame_follow), axis=1)  # shape: (480, 1280, 3)
 
         state = self._getDroneStateVector(0)
         pos = state[0:3]
-        text = f"Pos: ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f})"
+        text = f"Pos: ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f}), Target: {self.target_waypoint}, Obstacles: {len(self.OBSTACLE_IDS)}, Collision: {self.collision}"
 
-        # Draw white text at top-left
+        # Draw text at top-left
         cv2.putText(
-            frame,
+            combined,
             text,
             (10, 30),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.8,
-            (0, 0, 0),  # BGR white
+            (0, 0, 0),
             2,
             lineType=cv2.LINE_AA,
         )
 
-        return frame  # jsut rgb frame
+        return combined
+
+
+if __name__ == "__main__":
+    from test_scenarios import DENSE_OBSTACLES
+
+    WAYPOINTS = np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]])
+    env = BaseAviaryKnownObstacle(
+        waypoints=WAYPOINTS,
+        obs=ObservationType.KIN,
+        act=ActionType.ONE_D_RPM,
+        gui=False,
+        obstacles=DENSE_OBSTACLES[1],
+        load_obs=True,
+        # render_mode="rgb_array",
+    )
+    frame = env.render()
+
+    import cv2
+
+    cv2.imwrite("test_render.png", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))

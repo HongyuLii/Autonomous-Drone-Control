@@ -44,8 +44,8 @@ from gym_pybullet_drones.utils.utils import sync, str2bool
 from gym_pybullet_drones.utils.enums import ObservationType, ActionType
 
 from scipy.interpolate import interp1d
-from FollowTrajectoryAviary import FollowTrajectoryAviary
-from AviaryObstaclesRL import BaseAviaryKnownObstacle
+from FollowTrajectoryAviary import BaseAviaryKnownObstacle
+
 
 from trajectory_planner.bfs import generate_trajectory
 from obstacle import Obstacle
@@ -103,20 +103,6 @@ training_args = dict(
 target_reward = 12000
 
 
-# def interpolate(waypoints, resolution=0.1):
-#     dists = np.cumsum(
-#         [0] + [np.linalg.norm(waypoints[i + 1] - waypoints[i]) for i in range(len(waypoints) - 1)]
-#     )
-#     total_dist = dists[-1]
-#     num_points = int(total_dist / resolution)
-#     interp_fn = interp1d(dists, waypoints, axis=0, kind="linear")
-#     return interp_fn(np.linspace(0, total_dist, num_points))
-
-
-# WAYPOINTS = sparse_wps
-# WAYPOINTS = interpolate(sparse_wps)
-
-
 def run(
     multiagent=DEFAULT_MA,
     output_folder=DEFAULT_OUTPUT_FOLDER,
@@ -150,7 +136,8 @@ def run(
             initial_xyzs=initial_xyzs,
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
-            obstacles=DENSE_OBSTACLES[1],
+            # obstacles=DENSE_OBSTACLES[1],
+            load_obs=False,
         ),
         n_envs=N_ENVS,
         seed=0,
@@ -166,6 +153,7 @@ def run(
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
             obstacles=DENSE_OBSTACLES[1],
+            load_obs=True,
             # user_debug_gui=False,
             # gui=True,
         ),
