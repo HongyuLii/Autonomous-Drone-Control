@@ -45,7 +45,7 @@ from test_scenarios import test_scenarios_2, DENSE_OBSTACLES, test_scenarios_3
 DEFAULT_DRONES = DroneModel("cf2x")
 DEFAULT_NUM_DRONES = 1
 DEFAULT_PHYSICS = Physics("pyb")
-DEFAULT_GUI = True
+DEFAULT_GUI = False
 DEFAULT_RECORD_VISION = False
 DEFAULT_PLOT = True
 DEFAULT_USER_DEBUG_GUI = False
@@ -85,7 +85,7 @@ def run(
     
     results = []
 
-    for obs_idx, obstacle_setup in enumerate(DENSE_OBSTACLES):
+    for obs_idx, obstacle_setup in enumerate([DENSE_OBSTACLES[2]]):
         for target_idx, target in enumerate(test_scenarios_3):
             end_pos = target
             additional_obstacles = obstacle_setup
@@ -153,7 +153,7 @@ def run(
             errors = []        # List to store error at each step
             total_error = 0.0  # Sum of all errors
             finish_status = 4 #timeout
-            input("🛫 Press Enter to start the simulation...")
+            #input("🛫 Press Enter to start the simulation...")
             START = time.time()
             for i in range(0, int((duration_sec+1)*env.CTRL_FREQ)):
 
@@ -283,8 +283,8 @@ def run(
                 env.render()
 
                 #### Sync the simulation ###################################
-                if gui:
-                    sync(i, START, env.CTRL_TIMESTEP)
+                # if gui:
+                #     sync(i, START, env.CTRL_TIMESTEP)
 
             avg_error = total_error / min(len(errors), int((duration_sec)*env.CTRL_FREQ))
             max_error = max(errors)

@@ -1,0 +1,4 @@
+obs_index,num_targets,num_success,num_crash,num_timeout,num_out_of_bounds,num_no_path,avg_error,max_error
+0,105,80,14,0,0,11,0.032124136767051434,0.37919289244294774
+0,105,74,9,1,0,21,0.03183155,0.33690073
+0,105,68,3,2,0,32,0.03808494,0.4749838

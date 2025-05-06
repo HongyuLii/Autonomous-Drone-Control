@@ -2,7 +2,7 @@ import json
 import pandas as pd
 
 # Load the JSON data
-with open("experiment_results.json", "r") as f:
+with open("experiment_results_mpc.json", "r") as f:
     data = json.load(f)
 
 df = pd.DataFrame(data)
@@ -27,5 +27,5 @@ summary = grouped.agg(
 ).reset_index()
 
 # Save summary
-summary.to_csv("summary_by_obstacle_100.csv", index=False)
+summary.to_csv("summary_by_obstacle_100_mpc_40.csv", index=False)
 print(summary)

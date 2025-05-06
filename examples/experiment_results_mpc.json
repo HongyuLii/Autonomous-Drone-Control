@@ -1,0 +1,1303 @@
+[
+  {
+    "obs_index": 0,
+    "target_index": 0,
+    "target": [
+      0.4,
+      0.4,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 1,
+    "target": [
+      0.6,
+      0.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.014334718886002344,
+    "max_error": 0.14350217097225892,
+    "timestep": 339
+  },
+  {
+    "obs_index": 0,
+    "target_index": 2,
+    "target": [
+      0.8,
+      0.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.015390363558352188,
+    "max_error": 0.14642742271008508,
+    "timestep": 408
+  },
+  {
+    "obs_index": 0,
+    "target_index": 3,
+    "target": [
+      1.0,
+      0.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.016299476553949307,
+    "max_error": 0.14795645080186123,
+    "timestep": 421
+  },
+  {
+    "obs_index": 0,
+    "target_index": 4,
+    "target": [
+      1.2,
+      0.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.01733306390486048,
+    "max_error": 0.15016898318003544,
+    "timestep": 429
+  },
+  {
+    "obs_index": 0,
+    "target_index": 5,
+    "target": [
+      1.4,
+      1.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.01874236338253203,
+    "max_error": 0.1526481641085353,
+    "timestep": 449
+  },
+  {
+    "obs_index": 0,
+    "target_index": 6,
+    "target": [
+      1.6,
+      1.2,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 7,
+    "target": [
+      1.8,
+      1.4,
+      0.2
+    ],
+    "status": 2,
+    "avg_error": 0.04130300317604557,
+    "max_error": 0.17426885051552196,
+    "timestep": 516
+  },
+  {
+    "obs_index": 0,
+    "target_index": 8,
+    "target": [
+      2.0,
+      1.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.02603397662102858,
+    "max_error": 0.16784978735558248,
+    "timestep": 462
+  },
+  {
+    "obs_index": 0,
+    "target_index": 9,
+    "target": [
+      2.2,
+      1.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.0266645227635618,
+    "max_error": 0.17168395257055621,
+    "timestep": 456
+  },
+  {
+    "obs_index": 0,
+    "target_index": 10,
+    "target": [
+      2.4,
+      2.0,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 11,
+    "target": [
+      2.6,
+      2.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.04254120304877104,
+    "max_error": 0.18114076094820192,
+    "timestep": 523
+  },
+  {
+    "obs_index": 0,
+    "target_index": 12,
+    "target": [
+      2.8,
+      2.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.04254120304877104,
+    "max_error": 0.18114076094820192,
+    "timestep": 523
+  },
+  {
+    "obs_index": 0,
+    "target_index": 13,
+    "target": [
+      3.0,
+      2.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.039499377642365996,
+    "max_error": 0.19171091659810505,
+    "timestep": 466
+  },
+  {
+    "obs_index": 0,
+    "target_index": 14,
+    "target": [
+      3.2,
+      2.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.0401676883586198,
+    "max_error": 0.19307675437209176,
+    "timestep": 461
+  },
+  {
+    "obs_index": 0,
+    "target_index": 15,
+    "target": [
+      3.4,
+      3.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.044379469989641374,
+    "max_error": 0.20108523306177414,
+    "timestep": 462
+  },
+  {
+    "obs_index": 0,
+    "target_index": 16,
+    "target": [
+      3.6,
+      3.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.05827720836381574,
+    "max_error": 0.20629629912932992,
+    "timestep": 463
+  },
+  {
+    "obs_index": 0,
+    "target_index": 17,
+    "target": [
+      3.8,
+      3.4,
+      0.2
+    ],
+    "status": 3,
+    "avg_error": 0.13611124096156496,
+    "max_error": 0.22707607982351188,
+    "timestep": 85
+  },
+  {
+    "obs_index": 0,
+    "target_index": 18,
+    "target": [
+      3.6,
+      3.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.05191085779842042,
+    "max_error": 0.21347053215923897,
+    "timestep": 466
+  },
+  {
+    "obs_index": 0,
+    "target_index": 19,
+    "target": [
+      3.4,
+      3.8,
+      0.2
+    ],
+    "status": 2,
+    "avg_error": 0.19751916805362804,
+    "max_error": 0.4749837999551514,
+    "timestep": 133
+  },
+  {
+    "obs_index": 0,
+    "target_index": 20,
+    "target": [
+      3.2,
+      3.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.07130769808312856,
+    "max_error": 0.22438442735854736,
+    "timestep": 468
+  },
+  {
+    "obs_index": 0,
+    "target_index": 21,
+    "target": [
+      3.0,
+      3.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.046817523724287845,
+    "max_error": 0.20319675719752872,
+    "timestep": 463
+  },
+  {
+    "obs_index": 0,
+    "target_index": 22,
+    "target": [
+      2.8,
+      3.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.038546527812857924,
+    "max_error": 0.19501256502612793,
+    "timestep": 468
+  },
+  {
+    "obs_index": 0,
+    "target_index": 23,
+    "target": [
+      2.6,
+      3.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.04445667534301133,
+    "max_error": 0.2010852330617742,
+    "timestep": 474
+  },
+  {
+    "obs_index": 0,
+    "target_index": 24,
+    "target": [
+      2.4,
+      2.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.031910062598527335,
+    "max_error": 0.1795303121064343,
+    "timestep": 458
+  },
+  {
+    "obs_index": 0,
+    "target_index": 25,
+    "target": [
+      2.2,
+      2.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.031910062598527335,
+    "max_error": 0.1795303121064343,
+    "timestep": 458
+  },
+  {
+    "obs_index": 0,
+    "target_index": 26,
+    "target": [
+      2.0,
+      2.4,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 27,
+    "target": [
+      1.8,
+      2.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.036193335352409844,
+    "max_error": 0.17168395257055621,
+    "timestep": 515
+  },
+  {
+    "obs_index": 0,
+    "target_index": 28,
+    "target": [
+      1.6,
+      2.0,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 29,
+    "target": [
+      1.4,
+      1.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.024011246057538918,
+    "max_error": 0.16072472766157364,
+    "timestep": 456
+  },
+  {
+    "obs_index": 0,
+    "target_index": 30,
+    "target": [
+      1.2,
+      1.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.021288440179886462,
+    "max_error": 0.1588558729694132,
+    "timestep": 458
+  },
+  {
+    "obs_index": 0,
+    "target_index": 31,
+    "target": [
+      1.0,
+      1.4,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 32,
+    "target": [
+      0.8,
+      1.2,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 33,
+    "target": [
+      0.6,
+      1.0,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 34,
+    "target": [
+      0.4,
+      0.8,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 35,
+    "target": [
+      0.6,
+      0.6,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 36,
+    "target": [
+      0.8,
+      0.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.01634593879571134,
+    "max_error": 0.1495181904523027,
+    "timestep": 429
+  },
+  {
+    "obs_index": 0,
+    "target_index": 37,
+    "target": [
+      1.0,
+      1.0,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 38,
+    "target": [
+      1.2,
+      1.2,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 39,
+    "target": [
+      1.4,
+      1.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.019969765214382273,
+    "max_error": 0.15458535040622115,
+    "timestep": 452
+  },
+  {
+    "obs_index": 0,
+    "target_index": 40,
+    "target": [
+      1.6,
+      1.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.024782741064201027,
+    "max_error": 0.1630812829066033,
+    "timestep": 460
+  },
+  {
+    "obs_index": 0,
+    "target_index": 41,
+    "target": [
+      1.8,
+      1.8,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 42,
+    "target": [
+      2.0,
+      2.0,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 43,
+    "target": [
+      2.2,
+      2.2,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 44,
+    "target": [
+      2.4,
+      2.4,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 45,
+    "target": [
+      2.6,
+      2.6,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 46,
+    "target": [
+      2.8,
+      2.8,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 47,
+    "target": [
+      3.0,
+      3.0,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 48,
+    "target": [
+      3.2,
+      3.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.04403659160280913,
+    "max_error": 0.20319675719752875,
+    "timestep": 467
+  },
+  {
+    "obs_index": 0,
+    "target_index": 49,
+    "target": [
+      3.4,
+      3.4,
+      0.2
+    ],
+    "status": 3,
+    "avg_error": 0.12323896744461442,
+    "max_error": 0.2084742217520244,
+    "timestep": 88
+  },
+  {
+    "obs_index": 0,
+    "target_index": 50,
+    "target": [
+      3.6,
+      3.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.05191085779842042,
+    "max_error": 0.21347053215923897,
+    "timestep": 466
+  },
+  {
+    "obs_index": 0,
+    "target_index": 51,
+    "target": [
+      3.8,
+      3.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.05191085779842042,
+    "max_error": 0.21347053215923897,
+    "timestep": 466
+  },
+  {
+    "obs_index": 0,
+    "target_index": 52,
+    "target": [
+      3.6,
+      3.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.045197618471664085,
+    "max_error": 0.20255531714249533,
+    "timestep": 463
+  },
+  {
+    "obs_index": 0,
+    "target_index": 53,
+    "target": [
+      3.2,
+      3.4,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 54,
+    "target": [
+      2.8,
+      3.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.039648269014854146,
+    "max_error": 0.1977584108197174,
+    "timestep": 463
+  },
+  {
+    "obs_index": 0,
+    "target_index": 55,
+    "target": [
+      2.4,
+      3.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.038186702477511554,
+    "max_error": 0.19501256502612802,
+    "timestep": 465
+  },
+  {
+    "obs_index": 0,
+    "target_index": 56,
+    "target": [
+      2.0,
+      3.6,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 57,
+    "target": [
+      1.6,
+      3.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.037273682650137904,
+    "max_error": 0.18390850871897613,
+    "timestep": 464
+  },
+  {
+    "obs_index": 0,
+    "target_index": 58,
+    "target": [
+      1.2,
+      3.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.03370306430112254,
+    "max_error": 0.17779287864390367,
+    "timestep": 461
+  },
+  {
+    "obs_index": 0,
+    "target_index": 59,
+    "target": [
+      0.8,
+      3.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.03132082337840413,
+    "max_error": 0.1739443346676108,
+    "timestep": 466
+  },
+  {
+    "obs_index": 0,
+    "target_index": 60,
+    "target": [
+      0.4,
+      2.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.025352615251253964,
+    "max_error": 0.16353320669936564,
+    "timestep": 459
+  },
+  {
+    "obs_index": 0,
+    "target_index": 61,
+    "target": [
+      0.6,
+      2.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.025352615251253964,
+    "max_error": 0.16353320669936564,
+    "timestep": 459
+  },
+  {
+    "obs_index": 0,
+    "target_index": 62,
+    "target": [
+      0.8,
+      2.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.023850302528390523,
+    "max_error": 0.16076330388926494,
+    "timestep": 451
+  },
+  {
+    "obs_index": 0,
+    "target_index": 63,
+    "target": [
+      1.0,
+      2.2,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 64,
+    "target": [
+      1.2,
+      2.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.02318961934247893,
+    "max_error": 0.1607633038892649,
+    "timestep": 451
+  },
+  {
+    "obs_index": 0,
+    "target_index": 65,
+    "target": [
+      1.4,
+      2.2,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 66,
+    "target": [
+      1.6,
+      2.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.02724763893968536,
+    "max_error": 0.16889863196691696,
+    "timestep": 462
+  },
+  {
+    "obs_index": 0,
+    "target_index": 67,
+    "target": [
+      1.8,
+      2.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.029075496224032098,
+    "max_error": 0.1740066570512733,
+    "timestep": 458
+  },
+  {
+    "obs_index": 0,
+    "target_index": 68,
+    "target": [
+      2.0,
+      2.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.031072564539896708,
+    "max_error": 0.17679009775659327,
+    "timestep": 459
+  },
+  {
+    "obs_index": 0,
+    "target_index": 69,
+    "target": [
+      2.2,
+      3.0,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 70,
+    "target": [
+      2.4,
+      3.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.04046206239340192,
+    "max_error": 0.18844314683429214,
+    "timestep": 467
+  },
+  {
+    "obs_index": 0,
+    "target_index": 71,
+    "target": [
+      2.6,
+      3.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.03954721178317553,
+    "max_error": 0.19638430741824345,
+    "timestep": 462
+  },
+  {
+    "obs_index": 0,
+    "target_index": 72,
+    "target": [
+      2.8,
+      3.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.039648269014854146,
+    "max_error": 0.1977584108197174,
+    "timestep": 463
+  },
+  {
+    "obs_index": 0,
+    "target_index": 73,
+    "target": [
+      3.0,
+      3.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.046399307932179265,
+    "max_error": 0.20474656105523828,
+    "timestep": 463
+  },
+  {
+    "obs_index": 0,
+    "target_index": 74,
+    "target": [
+      3.2,
+      3.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.07130769808312856,
+    "max_error": 0.22438442735854736,
+    "timestep": 468
+  },
+  {
+    "obs_index": 0,
+    "target_index": 75,
+    "target": [
+      3.4,
+      3.2,
+      0.2
+    ],
+    "status": 2,
+    "avg_error": 0.0690488253735594,
+    "max_error": 0.33192634676531924,
+    "timestep": 348
+  },
+  {
+    "obs_index": 0,
+    "target_index": 76,
+    "target": [
+      3.6,
+      3.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.045197618471664085,
+    "max_error": 0.20255531714249533,
+    "timestep": 463
+  },
+  {
+    "obs_index": 0,
+    "target_index": 77,
+    "target": [
+      3.8,
+      2.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.042723989799042454,
+    "max_error": 0.19970562435297462,
+    "timestep": 463
+  },
+  {
+    "obs_index": 0,
+    "target_index": 78,
+    "target": [
+      3.6,
+      2.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.042723989799042454,
+    "max_error": 0.19970562435297462,
+    "timestep": 463
+  },
+  {
+    "obs_index": 0,
+    "target_index": 79,
+    "target": [
+      3.4,
+      2.4,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 80,
+    "target": [
+      3.2,
+      2.2,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 81,
+    "target": [
+      3.0,
+      2.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.03853708307651037,
+    "max_error": 0.183908508718976,
+    "timestep": 460
+  },
+  {
+    "obs_index": 0,
+    "target_index": 82,
+    "target": [
+      2.8,
+      1.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.03261749346349639,
+    "max_error": 0.17725942784414242,
+    "timestep": 465
+  },
+  {
+    "obs_index": 0,
+    "target_index": 83,
+    "target": [
+      2.6,
+      1.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.032072239560386524,
+    "max_error": 0.17448905623398642,
+    "timestep": 464
+  },
+  {
+    "obs_index": 0,
+    "target_index": 84,
+    "target": [
+      2.4,
+      1.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.028671466448015683,
+    "max_error": 0.16545833603021945,
+    "timestep": 454
+  },
+  {
+    "obs_index": 0,
+    "target_index": 85,
+    "target": [
+      2.2,
+      1.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.030417738654815486,
+    "max_error": 0.1630812829066034,
+    "timestep": 457
+  },
+  {
+    "obs_index": 0,
+    "target_index": 86,
+    "target": [
+      2.0,
+      1.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.025111318915456524,
+    "max_error": 0.16210241479299864,
+    "timestep": 460
+  },
+  {
+    "obs_index": 0,
+    "target_index": 87,
+    "target": [
+      1.8,
+      0.8,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 88,
+    "target": [
+      1.6,
+      0.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.020266845279459076,
+    "max_error": 0.1541138793129131,
+    "timestep": 452
+  },
+  {
+    "obs_index": 0,
+    "target_index": 89,
+    "target": [
+      1.4,
+      0.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.01697579801622139,
+    "max_error": 0.14951819045230266,
+    "timestep": 439
+  },
+  {
+    "obs_index": 0,
+    "target_index": 90,
+    "target": [
+      1.2,
+      0.2,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.015647540166351514,
+    "max_error": 0.1473136490037542,
+    "timestep": 416
+  },
+  {
+    "obs_index": 0,
+    "target_index": 91,
+    "target": [
+      1.0,
+      0.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.016299476553949307,
+    "max_error": 0.14795645080186123,
+    "timestep": 421
+  },
+  {
+    "obs_index": 0,
+    "target_index": 92,
+    "target": [
+      0.8,
+      0.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.015390363558352188,
+    "max_error": 0.14642742271008508,
+    "timestep": 408
+  },
+  {
+    "obs_index": 0,
+    "target_index": 93,
+    "target": [
+      0.6,
+      0.8,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 94,
+    "target": [
+      0.4,
+      1.0,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 95,
+    "target": [
+      0.2,
+      1.2,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 96,
+    "target": [
+      0.2,
+      1.4,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.018096569461229603,
+    "max_error": 0.1497910661468456,
+    "timestep": 447
+  },
+  {
+    "obs_index": 0,
+    "target_index": 97,
+    "target": [
+      0.2,
+      1.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.01879790463946755,
+    "max_error": 0.15218672051106613,
+    "timestep": 439
+  },
+  {
+    "obs_index": 0,
+    "target_index": 98,
+    "target": [
+      0.2,
+      1.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.020119763200008692,
+    "max_error": 0.15410627883327097,
+    "timestep": 445
+  },
+  {
+    "obs_index": 0,
+    "target_index": 99,
+    "target": [
+      0.2,
+      2.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.021134440973719977,
+    "max_error": 0.15603532331630846,
+    "timestep": 447
+  },
+  {
+    "obs_index": 0,
+    "target_index": 100,
+    "target": [
+      0.2,
+      2.2,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 101,
+    "target": [
+      0.2,
+      2.4,
+      0.2
+    ],
+    "status": 5,
+    "error": "No path found!"
+  },
+  {
+    "obs_index": 0,
+    "target_index": 102,
+    "target": [
+      0.2,
+      2.6,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.023957361560679034,
+    "max_error": 0.16255095086132534,
+    "timestep": 453
+  },
+  {
+    "obs_index": 0,
+    "target_index": 103,
+    "target": [
+      0.2,
+      2.8,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.023957361560679034,
+    "max_error": 0.16255095086132534,
+    "timestep": 453
+  },
+  {
+    "obs_index": 0,
+    "target_index": 104,
+    "target": [
+      0.2,
+      3.0,
+      0.2
+    ],
+    "status": 1,
+    "avg_error": 0.0269136612437319,
+    "max_error": 0.16732065741008392,
+    "timestep": 457
+  }
+]
