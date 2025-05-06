@@ -5,6 +5,7 @@ from typing import List
 
 from gym_pybullet_drones.envs.BaseRLAviary import BaseRLAviary
 from gym_pybullet_drones.utils.enums import DroneModel, Physics, ActionType, ObservationType
+from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
 
 # for sb3 callback
 from stable_baselines3.common.callbacks import BaseCallback
@@ -74,6 +75,11 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         self.collision = False
         self.oob = False
         self.obstacles = DENSE_OBSTACLES[1]
+
+        #PID controller, PID rpms
+        self.pid_ctrl = DSLPIDControl(drone_model=drone_model)
+        self.rpms_pid = np.zeros((1, 4))  # Store latest reference RPMs
+        self.action = None
 
         super().__init__(
             drone_model=drone_model,
@@ -151,6 +157,23 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         return super().reset(seed=seed, options=options)
 
     def step(self, action):
+
+        # Adding PID as reference, generate PID RPMs
+        # Use the same format as computeControlFromState expects
+        self.action = action
+        prev_state = self._getDroneStateVector(0)
+        target_pos = self.waypoints[self.current_wp_idx]
+        target_rpy = np.zeros(3)  # Level flight
+
+        # PID reference RPMs (for drone 0)
+        self.rpms_pid[0], _, _ = self.pid_ctrl.computeControlFromState(
+            control_timestep=1/self.CTRL_FREQ,
+            state=prev_state,
+            target_pos=target_pos,
+            target_rpy=target_rpy
+        )
+
+
         obs, reward, terminated, truncated, info = super().step(action)
         state = self._getDroneStateVector(0)
         pos = state[0:3]
@@ -200,6 +223,16 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         # Proximity to final target
         dist = np.linalg.norm(target - state[0:3])
         ret = 1.0 / (1.0 + dist**2)  # TODO maybe add time penalty
+
+        #Update based on PID rpm reference
+        if self.action.ndim == 2:
+            action_rpm = self.action[0]  # (1, 4) → (4,)
+        else:
+            action_rpm = self.action      # already (4,)
+        
+        rpm_error = np.linalg.norm(action_rpm - self.rpms_pid[0])
+        ret -= 0.001 * rpm_error
+        ### ends here
 
         # Out of bounds detection
         if self.oob:
