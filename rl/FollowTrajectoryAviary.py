@@ -10,6 +10,7 @@ from gym_pybullet_drones.utils.enums import DroneModel, Physics, ActionType, Obs
 from stable_baselines3.common.callbacks import BaseCallback
 
 from obstacle import Obstacle
+from trajectory_planner.bfs import world_to_cell
 
 # NOTE: we load in the obstacle classes directly to make this compatible with the bfs code
 from test_scenarios import DENSE_OBSTACLES
@@ -40,7 +41,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
     def __init__(
         self,
         waypoints: np.array = None,
-        wp_threshold: float = 0.05,
+        wp_threshold: float = 0.15,
         final_bonus: float = 2.0,
         drone_model: DroneModel = DroneModel.CF2X,
         initial_xyzs=None,
@@ -55,9 +56,10 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         bounds: np.array = np.array(  # we draw a square between the bottom and top corner
             [  # can set an implicit max height here
                 [0, 0, 0],  # [0] MIN
-                [1, 1, 1],  # [1] MAX
+                [4, 4, 1],  # [1] MAX
             ]
         ),
+        grid=None,
         obs: ObservationType = ObservationType.KIN,
         act: ActionType = ActionType.RPM,
     ):
@@ -77,6 +79,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         self.oob = False
         self.load_obs = load_obs
         self.obstacles = obstacles
+        self.grid = grid
 
         super().__init__(
             drone_model=drone_model,
@@ -125,6 +128,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
                 p.getQuaternionFromEuler([0, 0, 0]),
                 globalScaling=scale,
                 physicsClientId=self.CLIENT,
+                useFixedBase=True,
             )
 
             p.changeVisualShape(
@@ -133,6 +137,22 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
                 rgbaColor=[1, 0, 0, 1],  # red, fully opaque
                 physicsClientId=self.CLIENT,
             )
+
+            # p.changeDynamics(
+            #     obstacle_id,
+            #     linkIndex=-1,
+            #     mass=0,
+            #     lateralFriction=1.0,
+            #     physicsClientId=self.CLIENT,
+            # )
+
+            # p.setCollisionFilterGroupMask(
+            #     obstacle_id,
+            #     linkIndexA=-1,
+            #     collisionFilterGroup=0,
+            #     collisionFilterMask=0,
+            #     physicsClientId=self.CLIENT,
+            # )
             obs_ids.append(obstacle_id)
             assert obstacle_id >= 0, f"Failed to load obstacle {urdf} at {pos}"
 
@@ -144,6 +164,8 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         """
         Goes on top of BaseAviary reset function, just add in zeroing the waypoint index
         """
+        obs = super().reset(seed=seed, options=options)
+
         self.current_wp_idx = 0
         self.collision = False
         self.oob = False
@@ -156,7 +178,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         else:
             self.OBSTACLE_IDS = []
 
-        return super().reset(seed=seed, options=options)
+        return obs
 
     def step(self, action):
         obs, reward, terminated, truncated, info = super().step(action)
@@ -167,9 +189,23 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         return obs, reward, terminated, truncated, info
 
     def _update_target_waypoint(self, pos):
-        target = self.waypoints[self.current_wp_idx]
-        if np.linalg.norm(pos - target) < self.wp_threshold:
-            self.current_wp_idx = min(self.current_wp_idx + 1, len(self.waypoints) - 1)
+        """
+        NOTE
+            Handles multiple waypoints in the threshold
+            Too dense waypoints may crash training otherwise
+        """
+
+        while self.current_wp_idx < len(self.waypoints):
+            target = self.waypoints[self.current_wp_idx]
+            dist = np.linalg.norm(pos - target)
+
+            if dist < self.wp_threshold:
+                self.current_wp_idx += 1
+            else:
+                break
+
+        if self.current_wp_idx >= len(self.waypoints):  # handle overshooting, truncate ends this
+            self.current_wp_idx = len(self.waypoints) - 1
 
         self.target_waypoint = self.waypoints[self.current_wp_idx]
 
@@ -211,6 +247,16 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
             )
             ret += 0.2 * np.clip(alignment, 0.0, 1.0)
 
+        if self.collision:
+            ret -= 0.5
+
+        if (
+            self.wp_reward_scale[self.current_wp_idx] > 0
+            and np.linalg.norm(target - pos) < self.wp_threshold
+        ):
+            ret += 1.0
+            self.wp_reward_scale[self.current_wp_idx] = 0.0
+
         # print(f"DEBUG [COMPUTE_REWARD]: position: {state[0:3]}, target: {target}")
 
         return np.clip(ret, -10, 10)
@@ -225,7 +271,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
 
         """
         state = self._getDroneStateVector(0)
-        if self.current_wp_idx == len(self.waypoints) - 1:
+        if self.current_wp_idx >= len(self.waypoints) - 1:
             if np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold:
                 return True
             # print(f"DEBUG [compute_terminated]: episode done")
@@ -257,6 +303,13 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         """
         state = self._getDroneStateVector(0)
         pos = state[0:3]  # 0,1,2
+
+        # use grid to check for collisiosn
+        x, y = world_to_cell(pos)
+        if self.grid[x, y] == 1:
+            self.collision = True
+            return True
+
         if np.any((pos < self.BOUNDS[0]) | (pos > self.BOUNDS[1])):
             self.oob = True
             return True
@@ -264,35 +317,12 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         if abs(state[7]) > 0.4 or abs(state[8]) > 0.4:  # Truncate when the drone is too tilted
             return True
 
-        # truncate if we reach the final waypoint
-        if np.linalg.norm(pos - self.waypoints[-1]) < self.wp_threshold:
-            return True
-
         if self.step_counter / self.PYB_FREQ > self.EPISODE_LEN_SEC:
             return True
-        else:
-            return False
+
+        return False
 
     """ Physical env functions"""
-
-    def _isCollision(self):
-        """
-        Detect if the drone is colliding with an object
-        """
-        for drone_id in self.DRONE_IDS:
-            for obs_id in self.OBSTACLE_IDS:
-                if (
-                    len(
-                        p.getContactPoints(
-                            bodyA=drone_id,
-                            bodyB=obs_id,
-                            physicsClientId=self.CLIENT,
-                        )
-                    )
-                    > 0
-                ):
-                    return True
-        return False
 
     def render(self, mode="rgb_array"):
         """

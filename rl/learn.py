@@ -24,6 +24,7 @@ import argparse
 import gymnasium as gym
 import numpy as np
 import torch
+import cv2
 import json
 from stable_baselines3 import PPO, A2C
 from stable_baselines3.common.env_util import make_vec_env
@@ -67,8 +68,7 @@ DEFAULT_MA = False
 """Set up waypoints"""
 
 #### Initialize a bfs trajectory ######################
-PERIOD = 12
-NUM_WP = 240 * PERIOD
+NUM_WP = 25
 
 # Define start and end of the path (x, y, z)
 initial_xyzs = np.array([[0.0, 0.0, 0.1]])
@@ -76,7 +76,8 @@ start_pos = np.array([0.0, 0.0, 0.1])
 end_pos = np.array([4.0, 4.0, 0.2])  # move 6 meters along x
 
 
-WAYPOINTS = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=DENSE_OBSTACLES[1])
+WAYPOINTS, GRID = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=DENSE_OBSTACLES[1])
+# WAYPOINTS = WAYPOINTS[::20]
 
 
 policy_kwargs = dict(
@@ -103,18 +104,10 @@ training_args = dict(
 target_reward = 12000
 
 
-def run(
-    multiagent=DEFAULT_MA,
-    output_folder=DEFAULT_OUTPUT_FOLDER,
-    gui=DEFAULT_GUI,
-    plot=True,
-    colab=DEFAULT_COLAB,
-    record_video=DEFAULT_RECORD_VIDEO,
-    local=True,
-):
+def run(output_folder=DEFAULT_OUTPUT_FOLDER):
 
-    N_ENVS = 1
-    total_steps = 10e3
+    N_ENVS = 32
+    total_steps = 8e6
 
     timestamp = datetime.now().strftime("%m.%d.%Y_%H.%M.%S")
     filename = os.path.join(output_folder, "PPO-" + timestamp)
@@ -136,8 +129,9 @@ def run(
             initial_xyzs=initial_xyzs,
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
-            # obstacles=DENSE_OBSTACLES[1],
+            obstacles=DENSE_OBSTACLES[1],
             load_obs=False,
+            grid=GRID,
         ),
         n_envs=N_ENVS,
         seed=0,
@@ -153,22 +147,14 @@ def run(
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
             obstacles=DENSE_OBSTACLES[1],
-            load_obs=True,
+            load_obs=False,
+            grid=GRID,
             # user_debug_gui=False,
             # gui=True,
         ),
         n_envs=1,
         seed=0,
         vec_env_cls=DummyVecEnv,
-    )
-
-    # Set up video recording
-    eval_env = VecVideoRecorder(
-        eval_env,
-        video_folder=f"{filename}/videos",
-        record_video_trigger=lambda step: step % 1e2 == 0,  # record every N timesteps
-        video_length=10000,
-        name_prefix="ppo_eval",
     )
 
     #### Check the environment's spaces ########################
@@ -203,7 +189,7 @@ def run(
         verbose=1,
         best_model_save_path=filename + "/",
         log_path=filename + "/",  # evaluations.npz
-        eval_freq=5000,
+        eval_freq=int(1e5),
         deterministic=True,
         render=False,
     )
@@ -217,9 +203,49 @@ def run(
     eval_env.close()
     train_env.close()
 
-    #### Save the model ########################################
     model.save(filename + "/final_model.zip")
     print(filename)
+
+    # ############################################################################
+    # # Record video and plot
+    # ############################################################################
+    # video_env = make_vec_env(
+    #     BaseAviaryKnownObstacle,
+    #     env_kwargs=dict(
+    #         waypoints=WAYPOINTS,
+    #         obs=DEFAULT_OBS,
+    #         act=DEFAULT_ACT,
+    #         obstacles=DENSE_OBSTACLES[1],
+    #         load_obs=True,
+    #         gui=True,  # Enable GUI rendering for camera images
+    #     ),
+    #     n_envs=1,
+    #     seed=0,
+    #     vec_env_cls=DummyVecEnv,
+    # )
+
+    # # Set up video recording
+    # video_env = VecVideoRecorder(
+    #     video_env,
+    #     video_folder=f"{filename}/videos",
+    #     record_video_trigger=lambda step: step % 1e5 == 0,  # record every N timesteps
+    #     video_length=int(1e3),
+    #     name_prefix="ppo_eval",
+    # )
+
+    # frame = video_env.render()
+    # cv2.imwrite(filename + "/video_env.png", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+    # obs = video_env.reset()
+    # done = False
+    # max_steps = 2000
+    # step_count = 0
+
+    # while not done and step_count < max_steps:
+    #     action, _ = model.predict(obs, deterministic=True)
+    #     obs, _, done, _ = video_env.step(action)
+    #     step_count += 1
+
+    # video_env.close()  # Saves the video
 
     # save rewards curve
     import matplotlib.pyplot as plt
@@ -246,40 +272,13 @@ if __name__ == "__main__":
         description="Single agent reinforcement learning example script"
     )
     parser.add_argument(
-        "--multiagent",
-        default=DEFAULT_MA,
-        type=str2bool,
-        help="Whether to use example LeaderFollower instead of Hover (default: False)",
-        metavar="",
-    )
-    parser.add_argument(
-        "--gui",
-        default=DEFAULT_GUI,
-        type=str2bool,
-        help="Whether to use PyBullet GUI (default: True)",
-        metavar="",
-    )
-    parser.add_argument(
-        "--record_video",
-        default=DEFAULT_RECORD_VIDEO,
-        type=str2bool,
-        help="Whether to record a video (default: False)",
-        metavar="",
-    )
-    parser.add_argument(
         "--output_folder",
         default=DEFAULT_OUTPUT_FOLDER,
         type=str,
         help='Folder where to save logs (default: "results")',
         metavar="",
     )
-    parser.add_argument(
-        "--colab",
-        default=DEFAULT_COLAB,
-        type=bool,
-        help='Whether example is being run by a notebook (default: "False")',
-        metavar="",
-    )
+
     ARGS = parser.parse_args()
 
     run(**vars(ARGS))
