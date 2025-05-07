@@ -37,7 +37,8 @@ from test_scenarios import DENSE_OBSTACLES
 DEFAULT_OBS = ObservationType("kin")  # 'kin' or 'rgb'
 DEFAULT_ACT = ActionType("rpm")  # 'rpm' or 'pid' or 'vel' or 'one_d_rpm' or 'one_d_pid'
 
-NUM_WP = 50
+NUM_WP = 480
+
 
 # Define start and end of the path (x, y, z)
 initial_xyzs = np.array([[0.0, 0.0, 0.1]])
@@ -46,7 +47,8 @@ end_pos = np.array([4.0, 4.0, 0.2])  # move 6 meters along x
 
 
 WAYPOINTS, GRID = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=DENSE_OBSTACLES[1])
-
+WAYPOINTS = WAYPOINTS[::20]
+# print(WAYPOINTS)
 
 parser = argparse.ArgumentParser(description="Single agent reinforcement learning example script")
 parser.add_argument(
@@ -75,7 +77,7 @@ video_env = make_vec_env(
         obs=DEFAULT_OBS,
         act=DEFAULT_ACT,
         obstacles=DENSE_OBSTACLES[1],
-        load_obs=True,
+        load_obs=False,
         grid=GRID,
         gui=True,  # Enable GUI rendering for camera images
     ),
@@ -106,6 +108,10 @@ step_count = 0
 while not done and step_count < max_steps:
     action, _ = model.predict(obs, deterministic=True)
     obs, _, done, _ = video_env.step(action)
+
+    # print(video_env.get_attr("target_waypoint")[0])  # or current_wp_idx
+
+    # print(done)
     step_count += 1
 
 video_env.close()  # Saves the video

@@ -273,8 +273,8 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         state = self._getDroneStateVector(0)
         if self.current_wp_idx >= len(self.waypoints) - 1:
             if np.linalg.norm(state[0:3] - self.waypoints[-1]) < self.wp_threshold:
+                print(f"DEBUG [compute_terminated]: episode done")
                 return True
-            # print(f"DEBUG [compute_terminated]: episode done")
         return False
 
     def _computeInfo(self):
@@ -306,18 +306,22 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
 
         # use grid to check for collisiosn
         x, y = world_to_cell(pos)
-        if self.grid[x, y] == 1:
-            self.collision = True
-            return True
+        # if self.grid[x, y] == 1:
+        #     print(f"DEBUG: TRUNCATED: Collision ")
+        #     self.collision = True
+        #     return True
 
         if np.any((pos < self.BOUNDS[0]) | (pos > self.BOUNDS[1])):
+            print(f"DEBUG: TRUNCATED: OOB ")
             self.oob = True
             return True
 
         if abs(state[7]) > 0.4 or abs(state[8]) > 0.4:  # Truncate when the drone is too tilted
+            print(f"DEBUG: TRUNCATED: Too Tilted ")
             return True
 
         if self.step_counter / self.PYB_FREQ > self.EPISODE_LEN_SEC:
+            print(f"DEBUG: TRUNCATED: Max steps ")
             return True
 
         return False
