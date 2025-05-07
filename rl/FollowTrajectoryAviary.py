@@ -61,7 +61,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         ),
         grid=None,
         obs: ObservationType = ObservationType.KIN,
-        act: ActionType = ActionType.RPM,
+        act: ActionType = ActionType.PID,
     ):
         self.obs = obs
 
@@ -69,7 +69,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         self.waypoints = waypoints
         self.current_wp_idx = 0
         self.wp_threshold = wp_threshold  # how close to the waypoint we want to get
-        self.target_waypoint = None
+        self.target_waypoint = waypoints[self.current_wp_idx]
         self.final_bonus = final_bonus
         self.reached_altitude = False
         self.render_mode = "rgb_array"
@@ -208,6 +208,17 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
             self.current_wp_idx = len(self.waypoints) - 1
 
         self.target_waypoint = self.waypoints[self.current_wp_idx]
+    
+    def _computeObs(self):
+        obs = super()._computeObs()  # shape (1, 57)
+
+        # Fallback: use waypoints[0] if target_waypoint is not valid yet
+        wp = self.target_waypoint
+        if wp is None or not np.isfinite(wp).all():
+            wp = self.waypoints[0]  # safe and valid
+
+        obs[0, -3:] = wp
+        return obs
 
     def _computeReward(self):
         """Computes the current reward value.
