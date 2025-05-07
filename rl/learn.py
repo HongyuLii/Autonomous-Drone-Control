@@ -26,6 +26,7 @@ import numpy as np
 import torch
 import cv2
 import json
+import random
 from stable_baselines3 import PPO, A2C
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.callbacks import EvalCallback, StopTrainingOnRewardThreshold
@@ -68,16 +69,19 @@ DEFAULT_MA = False
 """Set up waypoints"""
 
 #### Initialize a bfs trajectory ######################
-NUM_WP = 25
+NUM_WP = 50
 
 # Define start and end of the path (x, y, z)
-initial_xyzs = np.array([[0.0, 0.0, 0.1]])
-start_pos = np.array([0.0, 0.0, 0.1])
+initial_xyzs = np.array([[0.0, 0.0, 0.2]])
+start_pos = np.array([0.0, 0.0, 0.2])
 end_pos = np.array([4.0, 4.0, 0.2])  # move 6 meters along x
+end_pos_train_2 = np.array([3.0, 4.0, 0.2])
+end_pos_eval = np.array([4.0, 3.0, 0.2])
 
-
-WAYPOINTS, GRID = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=DENSE_OBSTACLES[1])
+WAYPOINTS, GRID = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=DENSE_OBSTACLES[2])
+WAYPOINTS_TRAIN_2, _ = generate_trajectory(start_pos, end_pos_train_2, NUM_WP, obstacles=DENSE_OBSTACLES[2])
 # WAYPOINTS = WAYPOINTS[::20]
+eval_WAYPOINTS, _ = generate_trajectory(start_pos, end_pos_eval, NUM_WP, obstacles=DENSE_OBSTACLES[2])
 
 
 policy_kwargs = dict(
@@ -103,6 +107,23 @@ training_args = dict(
 
 target_reward = 12000
 
+# index_pool = list(range(32))
+# random.shuffle(index_pool)  # Optional: to randomize order
+
+def make_env(index):
+    #index = index_pool.pop()  # Assign a unique index
+    def _init():
+        waypoints = WAYPOINTS if index < 16 else WAYPOINTS_TRAIN_2
+        return BaseAviaryKnownObstacle(
+            waypoints=waypoints,
+            initial_xyzs=initial_xyzs,
+            obs=DEFAULT_OBS,
+            act=DEFAULT_ACT,
+            obstacles=DENSE_OBSTACLES[1],
+            load_obs=False,
+            grid=GRID,
+        )
+    return _init
 
 def run(output_folder=DEFAULT_OUTPUT_FOLDER):
 
@@ -122,14 +143,22 @@ def run(output_folder=DEFAULT_OUTPUT_FOLDER):
         f.write(f"\ninitial: {initial_xyzs}\nWaypoints: {WAYPOINTS}")
 
     """Set up training and eval envs"""
+
+    # Create VecEnv
+    #train_env = make_vec_env(make_env, n_envs=N_ENVS, seed=0, vec_env_cls=SubprocVecEnv)
+
+    # Create VecEnv
+    # env_fns = [make_env(i) for i in range(N_ENVS)]
+    # train_env = SubprocVecEnv(env_fns)
+
     train_env = make_vec_env(
         BaseAviaryKnownObstacle,
         env_kwargs=dict(
-            waypoints=WAYPOINTS,
+            waypoints=WAYPOINTS_TRAIN_2,
             initial_xyzs=initial_xyzs,
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
-            obstacles=DENSE_OBSTACLES[1],
+            obstacles=DENSE_OBSTACLES[2],
             load_obs=False,
             grid=GRID,
         ),
@@ -143,10 +172,10 @@ def run(output_folder=DEFAULT_OUTPUT_FOLDER):
     eval_env = make_vec_env(
         BaseAviaryKnownObstacle,
         env_kwargs=dict(
-            waypoints=WAYPOINTS,
+            waypoints=eval_WAYPOINTS,
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
-            obstacles=DENSE_OBSTACLES[1],
+            obstacles=DENSE_OBSTACLES[2],
             load_obs=False,
             grid=GRID,
             # user_debug_gui=False,
