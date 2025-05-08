@@ -15,6 +15,7 @@ from trajectory_planner.bfs import world_to_cell
 # NOTE: we load in the obstacle classes directly to make this compatible with the bfs code
 from test_scenarios import DENSE_OBSTACLES
 from trajectory_planner.bfs import cell_to_world
+from gymnasium.spaces import Box
 
 
 class BaseAviaryKnownObstacle(BaseRLAviary):
@@ -55,7 +56,7 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
         load_obs=False,
         bounds: np.array = np.array(  # we draw a square between the bottom and top corner
             [  # can set an implicit max height here
-                [0, 0, 0],  # [0] MIN
+                [-1, -1, 0],  # [0] MIN
                 [4, 4, 1],  # [1] MAX
             ]
         ),
@@ -93,6 +94,11 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
             record=record,
             obs=obs,
             act=act,
+        )
+
+        obs_size = self._computeObs().shape[1]
+        self.observation_space = Box(
+            low=-np.inf, high=np.inf, shape=(1, obs_size), dtype=np.float32
         )
 
         self.EPISODE_LEN_SEC = 30
@@ -138,27 +144,42 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
                 physicsClientId=self.CLIENT,
             )
 
-            # p.changeDynamics(
-            #     obstacle_id,
-            #     linkIndex=-1,
-            #     mass=0,
-            #     lateralFriction=1.0,
-            #     physicsClientId=self.CLIENT,
-            # )
-
-            # p.setCollisionFilterGroupMask(
-            #     obstacle_id,
-            #     linkIndexA=-1,
-            #     collisionFilterGroup=0,
-            #     collisionFilterMask=0,
-            #     physicsClientId=self.CLIENT,
-            # )
             obs_ids.append(obstacle_id)
             assert obstacle_id >= 0, f"Failed to load obstacle {urdf} at {pos}"
 
         return obs_ids
 
     """ Training functions """
+
+    def _computeObs(self):
+        obs = super()._computeObs()
+
+        obs_list = [obs]
+
+        drone_pos = self._getDroneStateVector(0)[0:3]
+        obs_list.append(drone_pos.reshape(1, -1))
+
+        N = 5
+        remaining = self.waypoints[self.current_wp_idx : self.current_wp_idx + N]
+        if len(remaining) < N:
+            padding = np.zeros((N - len(remaining), 3))
+            next_waypoints = np.concatenate([remaining, padding], axis=0)
+        else:
+            next_waypoints = remaining
+
+        obs_list.append(next_waypoints.flatten().reshape(1, -1))
+
+        for i in range(self.grid.shape[0]):
+            for j in range(self.grid.shape[1]):
+                if self.grid[i, j] == 1:
+                    obs_pos = cell_to_world(i, j)
+                    obs_list.append(obs_pos[:2].reshape(1, -1))
+
+        # print(obs_list)
+
+        # return final obs
+        obs = np.concatenate(obs_list, axis=1)
+        return obs
 
     def reset(self, seed=None, options=None):
         """
@@ -306,19 +327,23 @@ class BaseAviaryKnownObstacle(BaseRLAviary):
 
         # use grid to check for collisiosn
         x, y = world_to_cell(pos)
-        # if self.grid[x, y] == 1:
-        #     print(f"DEBUG: TRUNCATED: Collision ")
-        #     self.collision = True
-        #     return True
+        if self.grid[x, y] == 1:
+            # print(f"DEBUG: TRUNCATED: Collision ")
+            self.collision = True
+            return True
+
+        if pos[2] <= 0.01:
+            # print("DEBUG: TRUNCATED: crashed")
+            return True
 
         if np.any((pos < self.BOUNDS[0]) | (pos > self.BOUNDS[1])):
             print(f"DEBUG: TRUNCATED: OOB ")
             self.oob = True
             return True
 
-        if abs(state[7]) > 0.4 or abs(state[8]) > 0.4:  # Truncate when the drone is too tilted
-            print(f"DEBUG: TRUNCATED: Too Tilted ")
-            return True
+        # if abs(state[7]) > 0.4 or abs(state[8]) > 0.4:  # Truncate when the drone is too tilted
+        #     print(f"DEBUG: TRUNCATED: Too Tilted ")
+        #     return True
 
         if self.step_counter / self.PYB_FREQ > self.EPISODE_LEN_SEC:
             print(f"DEBUG: TRUNCATED: Max steps ")

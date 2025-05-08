@@ -106,7 +106,7 @@ target_reward = 12000
 
 def run(output_folder=DEFAULT_OUTPUT_FOLDER):
 
-    N_ENVS = 24
+    N_ENVS = 12
     total_steps = 8e6
 
     timestamp = datetime.now().strftime("%m.%d.%Y_%H.%M.%S")

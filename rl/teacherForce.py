@@ -210,9 +210,17 @@ class TeacherForceAviary(BaseRLAviary):
         obs_list = [obs]
 
         drone_pos = self._getDroneStateVector(0)[0:3]
+        obs_list.append(drone_pos.reshape(1,-1))
 
-        state = self._getDroneStateVector(0)
-        pos = state[0:3]  # 0,1,2
+        N = 5
+        remaining = self.waypoints[self.current_wp_idx : self.current_wp_idx + N]
+        if len(remaining) < N:
+            padding = np.zeros((N - len(remaining), 3))
+            next_waypoints = np.concatenate([remaining, padding], axis=0)
+        else:
+            next_waypoints = remaining
+
+        obs_list.append(next_waypoints.flatten().reshape(1, -1))
 
         for i in range(self.grid.shape[0]):
             for j in range(self.grid.shape[1]):

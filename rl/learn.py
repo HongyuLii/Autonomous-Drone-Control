@@ -61,7 +61,6 @@ DEFAULT_OUTPUT_FOLDER = "results"
 DEFAULT_COLAB = False
 
 DEFAULT_OBS = ObservationType("kin")  # 'kin' or 'rgb'
-DEFAULT_ACT = ActionType("rpm")  # 'rpm' or 'pid' or 'vel' or 'one_d_rpm' or 'one_d_pid'
 DEFAULT_AGENTS = 2
 DEFAULT_MA = False
 
@@ -98,20 +97,21 @@ training_args = dict(
     vf_coef=0.5,
     max_grad_norm=0.5,
     policy_kwargs=policy_kwargs,
-    device="cuda",
+    device="cpu",
     verbose=1,
 )
 
 target_reward = 12000
 
 
-def run(output_folder=DEFAULT_OUTPUT_FOLDER):
+def run(output_folder=DEFAULT_OUTPUT_FOLDER, act="rpm"):
+    DEFAULT_ACT = ActionType(act)  # 'rpm' or 'pid' or 'vel' or 'one_d_rpm' or 'one_d_pid'
 
-    N_ENVS = 32
+    N_ENVS = 12
     total_steps = 8e6
 
     timestamp = datetime.now().strftime("%m.%d.%Y_%H.%M.%S")
-    filename = os.path.join(output_folder, "PPO-" + timestamp)
+    filename = os.path.join(output_folder, f"OBS_{act}_PPO-" + timestamp)
     os.makedirs(filename + "/", exist_ok=True)
 
     with open(f"{filename}/metadata.txt", "w") as f:
@@ -207,48 +207,6 @@ def run(output_folder=DEFAULT_OUTPUT_FOLDER):
     model.save(filename + "/final_model.zip")
     print(filename)
 
-    # ############################################################################
-    # # Record video and plot
-    # ############################################################################
-    # video_env = make_vec_env(
-    #     BaseAviaryKnownObstacle,
-    #     env_kwargs=dict(
-    #         waypoints=WAYPOINTS,
-    #         obs=DEFAULT_OBS,
-    #         act=DEFAULT_ACT,
-    #         obstacles=DENSE_OBSTACLES[1],
-    #         load_obs=True,
-    #         gui=True,  # Enable GUI rendering for camera images
-    #     ),
-    #     n_envs=1,
-    #     seed=0,
-    #     vec_env_cls=DummyVecEnv,
-    # )
-
-    # # Set up video recording
-    # video_env = VecVideoRecorder(
-    #     video_env,
-    #     video_folder=f"{filename}/videos",
-    #     record_video_trigger=lambda step: step % 1e5 == 0,  # record every N timesteps
-    #     video_length=int(1e3),
-    #     name_prefix="ppo_eval",
-    # )
-
-    # frame = video_env.render()
-    # cv2.imwrite(filename + "/video_env.png", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
-    # obs = video_env.reset()
-    # done = False
-    # max_steps = 2000
-    # step_count = 0
-
-    # while not done and step_count < max_steps:
-    #     action, _ = model.predict(obs, deterministic=True)
-    #     obs, _, done, _ = video_env.step(action)
-    #     step_count += 1
-
-    # video_env.close()  # Saves the video
-
-    # save rewards curve
     import matplotlib.pyplot as plt
 
     try:
@@ -277,6 +235,13 @@ if __name__ == "__main__":
         default=DEFAULT_OUTPUT_FOLDER,
         type=str,
         help='Folder where to save logs (default: "results")',
+        metavar="",
+    )
+    parser.add_argument(
+        "--act",
+        default="rpm",
+        type=str,
+        help="action",
         metavar="",
     )
 
