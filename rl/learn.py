@@ -46,6 +46,7 @@ from gym_pybullet_drones.utils.enums import ObservationType, ActionType
 
 from scipy.interpolate import interp1d
 from FollowTrajectoryAviary import BaseAviaryKnownObstacle
+from teacherForce import TeacherForceAviary
 
 
 from trajectory_planner.bfs import generate_trajectory
