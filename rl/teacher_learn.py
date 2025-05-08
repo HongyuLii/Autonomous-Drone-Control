@@ -80,7 +80,8 @@ WAYPOINTS, GRID = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=DENS
 
 
 policy_kwargs = dict(
-    net_arch=dict(pi=[256, 256], vf=[256, 256]),
+    # net_arch=dict(pi=[256, 256], vf=[256, 256]),
+    net_arch=dict(pi=[1024, 1024], vf=[1024, 1024]),
     ortho_init=True,
 )
 
@@ -96,7 +97,7 @@ training_args = dict(
     vf_coef=0.5,
     max_grad_norm=0.5,
     policy_kwargs=policy_kwargs,
-    device="cuda",
+    device="cpu",
     verbose=1,
 )
 
@@ -105,7 +106,7 @@ target_reward = 12000
 
 def run(output_folder=DEFAULT_OUTPUT_FOLDER):
 
-    N_ENVS = 48
+    N_ENVS = 24
     total_steps = 8e6
 
     timestamp = datetime.now().strftime("%m.%d.%Y_%H.%M.%S")

@@ -14,6 +14,8 @@ from trajectory_planner.bfs import cell_to_world
 from trajectory_planner.bfs import world_to_cell
 from obstacle import Obstacle
 
+from gymnasium.spaces import Box
+
 
 class TeacherForceAviary(BaseRLAviary):
     """
@@ -45,7 +47,7 @@ class TeacherForceAviary(BaseRLAviary):
         load_obs=False,
         bounds: np.array = np.array(  # we draw a square between the bottom and top corner
             [  # can set an implicit max height here
-                [0, 0, 0],  # [0] MIN
+                [-1, -1, 0],  # [0] MIN
                 [4, 4, 1],  # [1] MAX
             ]
         ),
@@ -90,6 +92,11 @@ class TeacherForceAviary(BaseRLAviary):
             record=record,
             obs=obs,
             act=act,
+        )
+
+        obs_size = self._computeObs().shape[1]
+        self.observation_space = Box(
+            low=-np.inf, high=np.inf, shape=(1, obs_size), dtype=np.float32
         )
 
         self.EPISODE_LEN_SEC = 60
@@ -179,7 +186,7 @@ class TeacherForceAviary(BaseRLAviary):
             control_timestep=1 / self.CTRL_FREQ,
             state=prev_state,
             target_pos=target_pos,
-            target_rpy=target_rpy,
+            # target_rpy=target_rpy,
         )
 
         obs, reward, terminated, truncated, info = super().step(action)
@@ -192,6 +199,32 @@ class TeacherForceAviary(BaseRLAviary):
                 f"[DEBUG] Terminated at step 1: z = {pos[2]}, vel = {state[10:13]}, rpy = {state[7:10]}"
             )
         return obs, reward, terminated, truncated, info
+
+    def _computeObs(self):
+        obs = super()._computeObs()
+
+        # Add PID reference RPMs to observation
+        pid_signal = self.rpms_pid[0]  # shape: (4,)
+        obs = np.concatenate([obs, pid_signal.reshape(1, -1)], axis=1)
+
+        obs_list = [obs]
+
+        drone_pos = self._getDroneStateVector(0)[0:3]
+
+        state = self._getDroneStateVector(0)
+        pos = state[0:3]  # 0,1,2
+
+        for i in range(self.grid.shape[0]):
+            for j in range(self.grid.shape[1]):
+                if self.grid[i, j] == 1:
+                    obs_pos = cell_to_world(i, j)
+                    obs_list.append(obs_pos[:2].reshape(1, -1))
+
+        # print(obs_list)
+
+        # return final obs
+        obs = np.concatenate(obs_list, axis=1)
+        return obs
 
     ################################################################################
 
