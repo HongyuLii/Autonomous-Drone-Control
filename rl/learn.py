@@ -69,7 +69,7 @@ DEFAULT_MA = False
 """Set up waypoints"""
 
 #### Initialize a bfs trajectory ######################
-NUM_WP = 50
+NUM_WP = 25
 
 # Define start and end of the path (x, y, z)
 initial_xyzs = np.array([[0.0, 0.0, 0.2]])
@@ -78,10 +78,9 @@ end_pos = np.array([4.0, 4.0, 0.2])  # move 6 meters along x
 end_pos_train_2 = np.array([3.0, 4.0, 0.2])
 end_pos_eval = np.array([4.0, 3.0, 0.2])
 
-WAYPOINTS, GRID = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=DENSE_OBSTACLES[2])
-WAYPOINTS_TRAIN_2, _ = generate_trajectory(start_pos, end_pos_train_2, NUM_WP, obstacles=DENSE_OBSTACLES[2])
-# WAYPOINTS = WAYPOINTS[::20]
-eval_WAYPOINTS, _ = generate_trajectory(start_pos, end_pos_eval, NUM_WP, obstacles=DENSE_OBSTACLES[2])
+WAYPOINTS, GRID = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=DENSE_OBSTACLES[1])
+WAYPOINTS_TRAIN_2, _ = generate_trajectory(start_pos, end_pos_train_2, NUM_WP, obstacles=DENSE_OBSTACLES[1])
+eval_WAYPOINTS, _ = generate_trajectory(start_pos, end_pos_eval, NUM_WP, obstacles=DENSE_OBSTACLES[1])
 
 
 policy_kwargs = dict(
@@ -106,24 +105,6 @@ training_args = dict(
 )
 
 target_reward = 12000
-
-# index_pool = list(range(32))
-# random.shuffle(index_pool)  # Optional: to randomize order
-
-def make_env(index):
-    #index = index_pool.pop()  # Assign a unique index
-    def _init():
-        waypoints = WAYPOINTS if index < 16 else WAYPOINTS_TRAIN_2
-        return BaseAviaryKnownObstacle(
-            waypoints=waypoints,
-            initial_xyzs=initial_xyzs,
-            obs=DEFAULT_OBS,
-            act=DEFAULT_ACT,
-            obstacles=DENSE_OBSTACLES[1],
-            load_obs=False,
-            grid=GRID,
-        )
-    return _init
 
 def run(output_folder=DEFAULT_OUTPUT_FOLDER):
 
@@ -154,11 +135,11 @@ def run(output_folder=DEFAULT_OUTPUT_FOLDER):
     train_env = make_vec_env(
         BaseAviaryKnownObstacle,
         env_kwargs=dict(
-            waypoints=WAYPOINTS_TRAIN_2,
+            waypoints=WAYPOINTS,
             initial_xyzs=initial_xyzs,
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
-            obstacles=DENSE_OBSTACLES[2],
+            obstacles=DENSE_OBSTACLES[1],
             load_obs=False,
             grid=GRID,
         ),
@@ -175,7 +156,7 @@ def run(output_folder=DEFAULT_OUTPUT_FOLDER):
             waypoints=eval_WAYPOINTS,
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
-            obstacles=DENSE_OBSTACLES[2],
+            obstacles=DENSE_OBSTACLES[1],
             load_obs=False,
             grid=GRID,
             # user_debug_gui=False,
