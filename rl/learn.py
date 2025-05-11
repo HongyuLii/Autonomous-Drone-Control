@@ -135,7 +135,7 @@ def run(output_folder=DEFAULT_OUTPUT_FOLDER):
     train_env = make_vec_env(
         BaseAviaryKnownObstacle,
         env_kwargs=dict(
-            waypoints=WAYPOINTS,
+            waypoints=WAYPOINTS_TRAIN_2,
             initial_xyzs=initial_xyzs,
             obs=DEFAULT_OBS,
             act=DEFAULT_ACT,
