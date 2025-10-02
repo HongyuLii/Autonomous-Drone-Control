@@ -81,7 +81,7 @@ def run(
     additional_obstacles = []
 
     # Linearly interpolate between start and end
-    TARGET_POS = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=additional_obstacles)
+    TARGET_POS = generate_trajectory(start_pos, end_pos, 25, obstacles=additional_obstacles)
     # Extend trajectory by 1 second at control frequency
     num_extra_steps = control_freq_hz * 1  # 1 second worth of steps
     last_pos = TARGET_POS[-1]
@@ -108,9 +108,9 @@ def run(
     PYB_CLIENT = env.getPyBulletClient()
 
     ## add obstacles to env
-    if additional_obstacles:
-        for obs in additional_obstacles:
-            obs.spawn_in_sim(env)
+    # if additional_obstacles:
+    #     for obs in additional_obstacles:
+    #         obs.spawn_in_sim(env)
 
     #### Initialize the logger #################################
     logger = Logger(logging_freq_hz=control_freq_hz,

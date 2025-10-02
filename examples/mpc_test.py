@@ -88,11 +88,11 @@ def run(
     for obs_idx, obstacle_setup in enumerate([DENSE_OBSTACLES[2]]):
         for target_idx, target in enumerate(test_scenarios_3):
             end_pos = target
-            additional_obstacles = obstacle_setup
+            additional_obstacles = None
 
             try:
             # Linearly interpolate between start and end
-                TARGET_POS = generate_trajectory(start_pos, end_pos, NUM_WP, obstacles=additional_obstacles)
+                TARGET_POS = generate_trajectory(start_pos, end_pos, 25, obstacles=additional_obstacles)
             except ValueError as e:
                 results.append({
                     "obs_index": obs_idx,
@@ -129,9 +129,9 @@ def run(
             PYB_CLIENT = env.getPyBulletClient()
 
             ## add obstacles to env
-            if additional_obstacles:
-                for obs in additional_obstacles:
-                    obs.spawn_in_sim(env)
+            # if additional_obstacles:
+            #     for obs in additional_obstacles:
+            #         obs.spawn_in_sim(env)
 
             #### Initialize the logger #################################
             logger = Logger(logging_freq_hz=control_freq_hz,
@@ -155,7 +155,7 @@ def run(
             finish_status = 4 #timeout
             #input("🛫 Press Enter to start the simulation...")
             START = time.time()
-            for i in range(0, int((duration_sec+1)*env.CTRL_FREQ)):
+            for i in range(len(TARGET_POS)):
 
                 #### Step the simulation ###################################
                 obs, reward, terminated, truncated, info = env.step(action)
@@ -191,12 +191,12 @@ def run(
 
 
                 ### MPC planning
-                if i + 21 <= len(TARGET_POS):
-                    ref_window = TARGET_POS[i:i+21, 0:2]  # Only x, y
+                if i + 20 <= len(TARGET_POS):
+                    ref_window = TARGET_POS[i:i+20, 0:2]  # Only x, y
                 else:
                     ref_window = TARGET_POS[i:, 0:2].tolist()
                     last_pos = TARGET_POS[-1][0:2]
-                    while len(ref_window) < 21:
+                    while len(ref_window) < 20:
                         ref_window.append(last_pos)
 
                 mpc = setup_mpc(model, ref_window)
@@ -286,11 +286,15 @@ def run(
                 # if gui:
                 #     sync(i, START, env.CTRL_TIMESTEP)
 
-            avg_error = total_error / min(len(errors), int((duration_sec)*env.CTRL_FREQ))
-            max_error = max(errors)
-            print(f"\nTracking Error Summary:")
-            print(f"Average error: {avg_error:.3f} meters")
-            print(f"Max error: {max_error:.3f} meters")
+            if finish_status == 1:
+                avg_error = total_error / min(len(errors), int((duration_sec)*env.CTRL_FREQ))
+                max_error = max(errors)
+                print(f"\nTracking Error Summary:")
+                print(f"Average error: {avg_error:.3f} meters")
+                print(f"Max error: {max_error:.3f} meters")
+            else:
+                avg_error = None
+                max_error = None
 
 
             #### Close the environment #################################
@@ -312,7 +316,7 @@ def run(
             "max_error": max_error,
             "timestep": len(errors)
             })
-    with open("experiment_results_mpc.json", "w") as f:
+    with open("experiment_results_mpc_25wp_3step.json", "w") as f:
         json.dump(results, f, indent=2)
 
 if __name__ == "__main__":

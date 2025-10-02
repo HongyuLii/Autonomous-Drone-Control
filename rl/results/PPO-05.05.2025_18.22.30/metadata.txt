@@ -1,0 +1,4 @@
+Number of parallel envs: 1
+steps: 10000000.0
+initial: [[0.  0.  0.1]]
+Waypoints: [[1.  0.  0.5]]
